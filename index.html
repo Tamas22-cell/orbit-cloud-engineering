@@ -1,663 +1,248 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  />
-  <title>Orbit • Cloud Engineering</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      background: #0b1019;
-      color: #eef4fc;
-      font: 15px system-ui;
-    }
-    main {
-      max-width: 1160px;
-      margin: auto;
-      padding: 0 4% 50px;
-    }
-    header,
-    .row,
-    nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    header {
-      padding: 24px 0;
-      border-bottom: 1px solid #293345;
-    }
-    b {
-      letter-spacing: 2px;
-    }
-    i {
-      display: inline-block;
-      width: 25px;
-      height: 25px;
-      border: 3px solid #63eed1;
-      border-radius: 50%;
-      vertical-align: middle;
-      margin-right: 10px;
-      box-shadow: inset 4px -3px #567df9;
-    }
-    h1 {
-      font-size: clamp(28px, 4vw, 40px);
-      margin: 38px 0 6px;
-      letter-spacing: -1px;
-    }
-    p,
-    small,
-    label,
-    summary {
-      color: #a7b6cc;
-      line-height: 1.55;
-    }
-    p {
-      margin: 6px 0 18px;
-    }
-    h2 {
-      font-size: 17px;
-      margin: 0 0 12px;
-    }
-    section,
-    article {
-      background: #121c2c;
-      border: 1px solid #273449;
-      border-radius: 16px;
-      padding: 22px;
-      min-width: 0;
-    }
-    section {
-      margin-top: 16px;
-    }
-    .grid,
-    .pair {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-    }
-    .pair {
-      grid-template-columns: 1.35fr 1fr;
-    }
-    strong {
-      display: block;
-      font-size: clamp(23px, 3vw, 32px);
-      letter-spacing: -1px;
-      margin: 10px 0;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-    a,
-    output,
-    .ok {
-      color: #65ebc6;
-    }
-    .bad {
-      color: #ff997e;
-    }
-    #state {
-      background: #192637;
-      padding: 8px 14px;
-      border-radius: 20px;
-      font-size: 13px;
-    }
-    #bars {
-      height: 45px;
-      display: flex;
-      gap: 2px;
-      margin: 14px 0;
-    }
-    #bars span {
-      flex: 1;
-      background: #27364c;
-      border-radius: 3px;
-    }
-    #bars .pass {
-      background: #58d4b5;
-    }
-    #bars .fail {
-      background: #fa886b;
-    }
-    svg {
-      width: 100%;
-      height: 160px;
-      background: repeating-linear-gradient(
-        #243248 0 1px,
-        transparent 1px 40px
-      );
-      margin-top: 12px;
-    }
-    button,
-    input {
-      font: inherit;
-      background: #18263c;
-      color: #dae6fa;
-      border: 1px solid #344561;
-      border-radius: 9px;
-      padding: 10px;
-      max-width: 100%;
-    }
-    button,
-    summary {
-      cursor: pointer;
-    }
-    button:hover,
-    button[aria-pressed="true"] {
-      border-color: #65ebc6;
-      color: #65ebc6;
-    }
-    input {
-      width: 108px;
-    }
-    label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin: 10px 0;
-      gap: 8px;
-    }
-    nav {
-      justify-content: flex-start;
-    }
-    details {
-      margin-top: 15px;
-    }
-    summary {
-      color: #c6d6ef;
-    }
-    @media (max-width: 760px) {
-      .grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-      .pair {
-        grid-template-columns: 1fr;
-      }
-      section,
-      article {
-        padding: 15px;
-      }
-      .grid {
-        gap: 8px;
-      }
-      #bars {
-        gap: 1px;
-      }
-      small {
-        font-size: 12px;
-      }
-    }
-    #events {
-      max-height: 300px;
-      overflow: auto;
-    }
-    #signals,
-    #checks {
-      line-height: 1.75;
-      margin: 10px 0;
-    }
-    @media print {
-      body,
-      main,
-      article,
-      section {
-        background: white !important;
-        color: black !important;
-      }
-      p,
-      small,
-      label,
-      .ok,
-      .bad {
-        color: black !important;
-      }
-      button,
-      nav,
-      details,
-      #scenarios,
-      #result {
-        display: none !important;
-      }
-      section,
-      article {
-        break-inside: avoid;
-      }
-      #bars {
-        print-color-adjust: exact;
-      }
-      main:after {
-        content: "Orbit | Local observations only";
-      }
-    }
-  </style>
-  <main>
-    <header>
-      <b><i></i>ORBIT</b><span id="state" role="status">Connecting…</span>
-    </header>
-    <h1>Cloud Engineering</h1>
-    <p id="scope">Local API · Checks every 15 seconds · Last 24 hours</p>
-    <div class="grid">
-      <article>
-        <small>Successful probes</small><strong id="rate">—</strong
-        ><small id="count">No samples</small>
-      </article>
-      <article>
-        <small>P95 latency</small><strong id="lat">—</strong
-        ><small>Successful requests</small>
-      </article>
-      <article>
-        <small>CPU usage</small><strong id="cpu">—</strong
-        ><small>100% = 1 core</small>
-      </article>
-      <article>
-        <small>Memory</small><strong id="ram">—</strong
-        ><small>API process · RSS</small>
-      </article>
-    </div>
-    <section>
-      <div class="row">
-        <h2>Availability</h2>
-        <small id="stamp"></small>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orbit · Cloud Engineering</title>
+    <link rel="stylesheet" href="/console.css" />
+    <script defer src="/console.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand"><i></i>ORBIT <span>Cloud Engineering</span></div>
+        <div class="row">
+          <a href="https://github.com/Tamas22-cell/orbit-cloud-engineering"
+            >GitHub</a
+          ><button id="theme">Light mode</button>
+        </div>
+      </header>
+      <nav id="tabs" aria-label="Workspace">
+        <a href="#overview">Overview</a><a href="#reliability">Reliability</a
+        ><a href="#infrastructure">Infrastructure</a
+        ><a href="#finops">FinOps</a>
+      </nav>
+      <div class="row spread title">
+        <div>
+          <small id="scope">Live cloud demo</small>
+          <h1 id="heading">Service overview</h1>
+        </div>
+        <div class="row">
+          <span id="state" role="status">Connecting…</span
+          ><button id="refresh">↻ Refresh</button
+          ><button id="print">Save PDF</button>
+        </div>
       </div>
-      <div id="bars"></div>
-      <div class="row">
-        <small>Last 60 checks · Newest on the right</small
-        ><small
-          ><span class="ok">● Passed</span>　<span class="bad">● Failed</span
-          >　○ No data</small
+      <div class="summary">
+        <span id="stamp"></span>
+        <span
+          >15s internal probes · History may reset after sleep or restart</span
         >
       </div>
-    </section>
-    <div class="pair">
-      <section>
-        <div class="row">
-          <h2>Response time</h2>
-          <small id="peak"></small>
+      <div id="overview" class="view">
+        <div class="grid">
+          <article>
+            Probe success<strong id="rate">—</strong
+            ><small id="count">Rolling 24h</small>
+          </article>
+          <article>
+            P95 latency<strong id="lat">—</strong
+            ><small>Successful checks · 24h</small>
+          </article>
+          <article>
+            CPU usage<strong id="cpu">—</strong
+            ><small>Process · 100% per core</small>
+          </article>
+          <article>
+            Memory<strong id="ram">—</strong><small>Resident set · MiB</small>
+          </article>
         </div>
-        <svg
-          viewBox="0 0 600 160"
-          preserveAspectRatio="none"
-          aria-label="Probe duration"
-        >
-          <polyline id="line" fill="none" stroke="#83a6ff" stroke-width="3" />
-          <circle id="point" r="0" fill="#65ebc6" />
-        </svg>
-        <div class="row">
-          <small id="duration"></small><small id="last"></small>
+        <section>
+          <div class="row spread">
+            <h2>Performance</h2>
+            <nav id="window" aria-label="Chart range">
+              <button data-window="900">15m</button
+              ><button data-window="3600">1h</button
+              ><button data-window="86400">24h</button>
+            </nav>
+          </div>
+          <nav id="metric" aria-label="Chart metric">
+            <button data-key="ms">Latency</button
+            ><button data-key="cpu">CPU</button
+            ><button data-key="ram">Memory</button>
+          </nav>
+          <div class="row spread">
+            <small id="peak"></small><small id="latest"></small>
+          </div>
+          <div class="plot">
+            <span id="learning" hidden
+              >Collecting samples · updates every 15 seconds</span
+            >
+            <svg
+              id="chart"
+              viewBox="0 0 900 170"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="Peak measurement per interval"
+            ></svg>
+          </div>
+          <div id="bars" aria-label="Probe history"></div>
+          <div class="row spread">
+            <small id="start"></small
+            ><small id="legend"
+              ><span class="ok">● Passed</span>　<span class="bad"
+                >● Failure</span
+              >　○ No data</small
+            ><small id="end"></small>
+          </div>
+          <p id="detail" aria-live="polite">
+            Select a bar to inspect a time interval.
+          </p>
+        </section>
+        <div class="pair">
+          <section>
+            <div class="row spread">
+              <h2>Incident timeline</h2>
+              <a href="#reliability">Details</a>
+            </div>
+            <p id="brief"></p>
+            <div id="preview"></div>
+          </section>
+          <section>
+            <div class="row spread">
+              <h2>Delivery</h2>
+              <a
+                href="https://github.com/Tamas22-cell/orbit-cloud-engineering/actions"
+                >Actions</a
+              >
+            </div>
+            <p id="ciStatus">Loading public GitHub runs…</p>
+            <div id="runs"></div>
+          </section>
         </div>
-        <details>
-          <summary>Probe log</summary>
-          <div id="log"></div>
-        </details>
-      </section>
-      <section>
-        <h2>FinOps · Monthly estimate</h2>
-        <label
-          >Hourly rate (EUR)<input
-            id="price"
-            type="number"
-            step=".001"
-            min="0"
-            placeholder="0.00"
-        /></label>
-        <label
-          >Hours / instance<input
-            id="hours"
-            type="number"
-            min="0"
-            max="744"
-            value="730"
-        /></label>
-        <label
-          >Instances<input id="units" type="number" min="1" value="1"
-        /></label>
-        <label
-          >Other costs (EUR)<input
-            id="extra"
-            type="number"
-            min="0"
-            step=".01"
-            value="0"
-        /></label>
-        <strong><output id="cost">—</output></strong>
-        <p id="savings"></p>
-        <small>Based on your inputs. No billing account connected.</small>
-      </section>
-    </div>
-    <section>
-      <h2>System map</h2>
-      <nav id="nodes"></nav>
-      <p id="info"></p>
-      <div class="row">
-        <a href="/docs">API documentation ↗</a
-        ><a href="/metrics">Prometheus metrics ↗</a
-        ><button onclick="refresh()">Refresh ↻</button>
       </div>
-    </section>
-    <section>
-      <div class="row">
-        <h2>Reliability · 24 hours</h2>
-        <button onclick="window.print()">Print / save PDF</button>
+      <div id="reliability" class="view" hidden>
+        <section>
+          <h2>Probe objective · 24h</h2>
+          <p id="slo"></p>
+          <small id="coverage"></small>
+          <p id="signals"></p>
+          <button id="explain" hidden>Explain with local Ollama</button>
+          <p id="answer"></p>
+        </section>
+        <div class="pair">
+          <section>
+            <h2>Incidents & gaps</h2>
+            <p>
+              Latest 40 events · Recovery is the first passing probe after a
+              failure.
+            </p>
+            <div id="timeline"></div>
+          </section>
+          <section>
+            <h2>Incident simulator</h2>
+            <p>Run a synthetic example without changing live data.</p>
+            <nav id="scenarios"></nav>
+            <p id="result" aria-live="polite"></p>
+          </section>
+        </div>
+        <section>
+          <h2>Probe log</h2>
+          <div class="row spread">
+            <label
+              >Search probe history
+              <input
+                type="search"
+                id="query"
+                placeholder="Time, 200 or error" /></label
+            ><button id="csv">Export filtered CSV</button>
+          </div>
+          <p>Last 120 probes · Local time on screen, UTC in CSV</p>
+          <div id="events"></div>
+        </section>
       </div>
-      <p id="slo"></p>
-      <small id="coverage"></small>
-      <div id="signals" aria-live="polite"></div>
-      <button id="explain" hidden>Explain with local Ollama</button>
-      <p id="answer"></p>
-      <details>
-        <summary>Search probe history · last 120 checks</summary>
-        <label
-          >Filter by time or status
-          <input type="search" id="query" placeholder="200 or error"
-        /></label>
-        <button id="csv">Export filtered CSV</button>
-        <div id="events"></div>
-      </details>
-    </section>
-    <div class="pair">
-      <section>
-        <h2>Configuration checks</h2>
-        <small>Local files only · no cluster connection</small>
-        <p id="scale"></p>
-        <div id="checks"></div>
-      </section>
-      <section>
-        <h2>Incident simulator</h2>
-        <p>Isolated examples. Live history stays unchanged.</p>
-        <nav id="scenarios"></nav>
-        <p id="result" aria-live="polite"></p>
-        <h2>Tracing</h2>
-        <p id="trace"></p>
-      </section>
-    </div>
-  </main>
-  <script>
-    const el = (id) => document.getElementById(id),
-      put = (id, val) => (el(id).textContent = val),
-      time = (r) => new Date(r.ts * 1000).toLocaleTimeString("en-GB");
-    let recent = [],
-      selected = [];
-    function filterEvents() {
-      const query = el("query").value.toLowerCase().trim();
-      selected = recent.filter((r) =>
-        (time(r) + " " + (r.code || "error")).toLowerCase().includes(query),
-      );
-      el("events").replaceChildren(
-        ...selected.map((r) => {
-          const item = document.createElement("p");
-          item.textContent =
-            time(r) +
-            " · " +
-            (r.code || "error") +
-            " · " +
-            r.ms +
-            " ms · " +
-            r.cpu +
-            "% CPU · " +
-            r.ram +
-            " MiB";
-          return item;
-        }),
-      );
-      if (!selected.length) put("events", "No matching probes.");
-      el("csv").disabled = !selected.length;
-    }
-    el("query").oninput = filterEvents;
-    el("csv").onclick = () => {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(
-        new Blob(
-          [
-            [
-              "timestamp_utc,status,ms,cpu_percent,rss_mib",
-              ...selected.map((r) =>
-                [
-                  new Date(r.ts * 1000).toISOString(),
-                  r.code,
-                  r.ms,
-                  r.cpu,
-                  r.ram,
-                ].join(","),
-              ),
-            ].join("\n"),
-          ],
-          { type: "text/csv" },
-        ),
-      );
-      link.download = "orbit-probes.csv";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    };
-    function reliability(d) {
-      recent = [...d.history].reverse();
-      filterEvents();
-      const x = d.insight;
-      put(
-        "slo",
-        x
-          ? "Target " +
-              x.objective +
-              "% · " +
-              x.failed +
-              " failed checks · " +
-              (x.remaining === null
-                ? "No budget yet"
-                : x.remaining < 0
-                  ? -x.remaining + " over budget"
-                  : x.remaining + " failures remaining")
-          : "No telemetry",
-      );
-      put(
-        "coverage",
-        x
-          ? "Recorded " +
-              x.coverage +
-              "% of 5,760 nominal daily checks · Probe success excludes gaps."
-          : "",
-      );
-      put(
-        "signals",
-        x
-          ? x.alerts.join(" ") ||
-              (x.baseline < 20
-                ? "Learning baseline · " +
-                  x.baseline +
-                  "/20 previous successful samples"
-                : "No current alerts.")
-          : "",
-      );
-      el("signals").className = x?.alerts.length ? "bad" : "ok";
-      el("explain").hidden = !(d.ai && x?.alerts.length);
-      put(
-        "trace",
-        !x
-          ? "Unknown"
-          : d.tracing
-            ? "OTLP export configured. Check your collector for delivery."
-            : "Off · optional OTLP/HTTP export",
-      );
-    }
-    el("explain").onclick = async () => {
-      el("explain").disabled = true;
-      put("answer", "Waiting for Ollama…");
-      try {
-        const res = await fetch("/api/explain", {
-          method: "POST",
-          headers: { "X-Orbit-Local": "1" },
-        });
-        if (!res.ok) throw Error();
-        put(
-          "answer",
-          "Model suggestion · " +
-            new Date().toLocaleTimeString() +
-            " · " +
-            (await res.json()).summary,
-        );
-      } catch {
-        put("answer", "Local model unavailable.");
-      } finally {
-        el("explain").disabled = false;
-      }
-    };
-    for (const name of ["timeout", "latency", "cpu", "memory"]) {
-      const b = document.createElement("button");
-      b.textContent = name.toUpperCase();
-      b.onclick = async () => {
-        try {
-          const r = await fetch("/api/scenario/" + name);
-          put("result", "Simulation · " + (await r.json()).alerts.join(" "));
-        } catch {
-          put("result", "Simulation unavailable.");
-        }
-      };
-      el("scenarios").append(b);
-    }
-    fetch("/api/configuration")
-      .then((r) => r.json())
-      .then((d) => {
-        put("scale", d.scaling);
-        for (const [key, ok] of Object.entries(d.checks)) {
-          const line = document.createElement("div");
-          line.className = ok ? "ok" : "bad";
-          line.textContent = (ok ? "✓ " : "Review · ") + key;
-          el("checks").append(line);
-        }
-      })
-      .catch(() => put("scale", "Configuration unavailable."));
-
-    function render(d) {
-      if (d.public) {
-        put(
-          "scope",
-          "Live cloud demo · 15-second internal checks · History resets on restart or sleep",
-        );
-        document
-          .querySelectorAll('a[href="/docs"],a[href="/metrics"]')
-          .forEach((a) => (a.hidden = true));
-      }
-      reliability(d);
-      const h = d.history.slice(-60),
-        r = h.at(-1),
-        ok = !d.stale && r?.code === 200;
-      put(
-        "state",
-        !r
-          ? "Waiting for first sample"
-          : d.stale
-            ? "Stale data"
-            : ok
-              ? "● API online"
-              : "● Probe failed",
-      );
-      el("state").className = ok ? "ok" : "bad";
-      put("rate", d.success == null ? "—" : d.success + "%");
-      put("count", d.count + (d.count === 1 ? " sample" : " samples"));
-      put("lat", d.p95 == null ? "—" : d.p95 + " ms");
-      put("cpu", d.stale ? "—" : r.cpu + "%");
-      put("ram", d.stale ? "—" : r.ram + " MiB");
-      put("stamp", r ? "Last sample " + time(r) : "");
-      el("bars").replaceChildren(
-        ...Array.from({ length: 60 }, (_, i) => {
-          let x = h[i + h.length - 60],
-            s = document.createElement("span");
-          if (x) {
-            s.className = x.code === 200 ? "pass" : "fail";
-            s.title = time(x) + " · " + (x.code || "error");
-          }
-          return s;
-        }),
-      );
-      const max = Math.max(0.001, ...h.map((x) => x.ms)),
-        pts = h.map((x, i) => [
-          6 + (i * 588) / Math.max(1, h.length - 1),
-          152 - (140 * x.ms) / max,
-        ]);
-      el("line").setAttribute("points", pts.join(" "));
-      const dot = el("point");
-      dot.setAttribute("r", r ? 5 : 0);
-      if (r) {
-        dot.setAttribute("cx", pts.at(-1)[0]);
-        dot.setAttribute("cy", pts.at(-1)[1]);
-      }
-      put("peak", r ? "Maximum " + max + " ms" : "");
-      put("duration", r ? time(h[0]) + " – " + time(r) : "");
-      put("last", r ? "Latest " + r.ms + " ms" : "");
-      el("log").replaceChildren(
-        ...h
-          .slice(-10)
-          .reverse()
-          .map((x) => {
-            let p = document.createElement("p");
-            p.textContent =
-              time(x) + " · " + (x.code || "error") + " · " + x.ms + " ms";
-            return p;
-          }),
-      );
-    }
-    async function refresh() {
-      try {
-        let res = await fetch("/api/status", {
-          cache: "no-store",
-          signal: AbortSignal.timeout(4000),
-        });
-        if (!res.ok) throw Error();
-        render(await res.json());
-      } catch {
-        render({ history: [], count: 0, stale: true });
-        put("state", "● API offline");
-        put("count", "Disconnected");
-      }
-    }
-    refresh();
-    setInterval(refresh, 15000);
-    const fields = [...document.querySelectorAll('input[type="number"]')];
-    fields.forEach(
-      (f) =>
-        (f.oninput = () => {
-          let [p, h, n, e] = fields.map((x) => x.valueAsNumber);
-          put(
-            "savings",
-            fields.every((x) => x.value && x.validity.valid) && h > 0 && p > 0
-              ? "If idle time can be reduced by 10%, estimated monthly savings: €" +
-                  (p * h * n * 0.1).toFixed(2)
-              : "",
-          );
-          put(
-            "cost",
-            fields.every((x) => x.value && x.validity.valid)
-              ? (p * h * n + e).toLocaleString("en-GB", {
-                  style: "currency",
-                  currency: "EUR",
-                })
-              : "—",
-          );
-        }),
-    );
-    for (let [name, desc] of Object.entries({
-      Browser: "Reads /api/status. Cost inputs stay in this browser.",
-      FastAPI:
-        "Probes its own /health endpoint. No samples are recorded while the process is stopped.",
-      SQLite:
-        "Keeps 24 hours of probe history. Use recovery.py for backup and restore.",
-      Prometheus:
-        "Optional Compose service. Scrapes /metrics every 15 seconds.",
-      Grafana:
-        "Optional dashboard at port 3000 with a provisioned Prometheus data source.",
-    })) {
-      let b = document.createElement("button");
-      b.textContent = name;
-      b.onclick = () => {
-        for (const x of el("nodes").children)
-          x.setAttribute("aria-pressed", String(x === b));
-        put("info", desc);
-      };
-      el("nodes").append(b);
-    }
-    el("nodes").firstChild.click();
-  </script>
+      <div id="infrastructure" class="view" hidden>
+        <section>
+          <h2>System map</h2>
+          <p>
+            Select a component to inspect its role. Dashed paths show optional
+            local services.
+          </p>
+          <div class="map">
+            <button data-node="Browser">Browser</button><i></i
+            ><button data-node="FastAPI">FastAPI</button><i></i
+            ><button data-node="SQLite">SQLite</button> <span></span
+            ><span></span><i class="down"></i><span></span><span></span>
+            <span></span><span></span
+            ><button data-node="Prometheus">Prometheus</button
+            ><i class="optional"></i
+            ><button data-node="Grafana">Grafana</button>
+          </div>
+          <p id="info" aria-live="polite"></p>
+          <div id="local" hidden>
+            <a href="/docs">API documentation</a>　<a href="/metrics"
+              >Metrics</a
+            >
+          </div>
+        </section>
+        <div class="pair">
+          <section>
+            <h2>Configuration checks</h2>
+            <p>Bundled Compose and Kubernetes files</p>
+            <div id="checks"></div>
+          </section>
+          <section>
+            <h2>Kubernetes scaling policy</h2>
+            <p id="scale"></p>
+            <small>Manifest only · no cluster connection</small>
+            <h2>OpenTelemetry</h2>
+            <p id="trace"></p>
+          </section>
+        </div>
+      </div>
+      <div id="finops" class="view" hidden>
+        <section>
+          <h2>Cloud cost comparison</h2>
+          <p>
+            Enter your own hourly quotes in EUR for equivalent instances. No
+            billing data is imported.
+          </p>
+          <div class="rates">
+            <label
+              >Hours / month<input
+                id="hours"
+                type="number"
+                min="0"
+                max="744"
+                value="730" /></label
+            ><label
+              >Instances<input
+                id="units"
+                type="number"
+                min="1"
+                value="1" /></label
+            ><label
+              >Idle hours / instance<input
+                id="idle"
+                type="number"
+                min="0"
+                max="744"
+                value="0"
+            /></label>
+          </div>
+          <div id="quotes"></div>
+          <p id="estimate" role="status"></p>
+          <p id="savings"></p>
+          <small
+            >Fixed monthly costs include any storage, traffic and support
+            amounts you enter. Taxes and discounts are excluded.</small
+          >
+        </section>
+      </div>
+      <footer>
+        ORBIT / Cloud Engineering
+        <span>Self-monitoring · gaps excluded from success rate</span>
+      </footer>
+    </main>
+  </body>
 </html>

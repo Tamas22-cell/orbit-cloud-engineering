@@ -8,6 +8,17 @@ The free demo can take a moment to wake up. It measures its own API and keeps te
 
 Independent local observability lab. No existing application, cloud account, service credentials or external monitoring target is required. Orbit only probes its own loopback health endpoint. Use a private development machine. Keep the default local mode private. For a hosted demonstration use the restricted public mode described below.
 
+## Explore the console
+
+| Workspace | What to inspect |
+| --- | --- |
+| [Overview](https://orbit-cloud-engineering.onrender.com/#overview) | Select latency, CPU or memory across 15 minutes, one hour or 24 hours. Inspect any interval and review recent GitHub Actions runs. |
+| [Reliability](https://orbit-cloud-engineering.onrender.com/#reliability) | Review incidents, sample gaps and error budget. Filter checks, export CSV or simulate failures. |
+| [Infrastructure](https://orbit-cloud-engineering.onrender.com/#infrastructure) | Explore the service map, local configuration checks and Kubernetes scaling policy. |
+| [FinOps](https://orbit-cloud-engineering.onrender.com/#finops) | Compare your own AWS, Azure and Google Cloud quotes in EUR. Test potential savings from eliminating idle hours. |
+
+[Architecture, metric definitions and recovery guidance](./ARCHITECTURE.md)
+
 ## Start on Windows
 
 Extract the entire ZIP into a new folder. Install Python 3.12 with the Windows Python launcher. Double-click **Start.cmd**. It creates a private virtual environment, installs dependencies and starts the dashboard at http://127.0.0.1:8787. The first install requires internet access. Leave the console open. Stop with Ctrl+C. Port 8787 must be free.
@@ -84,7 +95,7 @@ The reliability panel tracks an internal 99.5% probe objective over a rolling 24
 
 After 20 successful prior probes, the latest successful observation is compared with up to 60 previous checks. The threshold is the median plus the greater of six scaled median absolute deviations and an absolute floor (25 ms, 20 CPU percentage points, 32 MiB RSS). Each signal is a troubleshooting suggestion. The four simulator buttons run synthetic examples without modifying history.
 
-Search by local time or status and export up to 120 matching observations as CSV with UTC timestamps. Use Print / save PDF to capture the dashboard. FinOps shows a hypothetical 10% reduction in billed hours. Fixed costs remain unchanged.
+Search by local time or status and export up to 120 matching observations as CSV with UTC timestamps. Use Print / save PDF to capture the dashboard. FinOps uses your own estimate of avoidable idle hours per instance. Fixed costs remain unchanged.
 
 Configuration checks inspect seven properties in the bundled Compose and Kubernetes files. They describe intended settings only. No cluster credentials or cloud provider access are needed.
 

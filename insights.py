@@ -49,3 +49,75 @@ def simulate(scenario):
         }[scenario]
     )
     return diagnose(rows)
+
+
+def operations(rows, now):
+    """Treat missing telemetry independently from consecutive failed probes."""
+    events = []
+    previous = None
+    active = None
+    for r in rows:
+        if previous is not None and r["ts"] - previous > 45:
+            if active:
+                active["state"] = "Unknown"
+                active = None
+            events.append(
+                {
+                    "kind": "Gap",
+                    "start": previous,
+                    "end": r["ts"],
+                    "state": "No samples",
+                }
+            )
+        if r["code"] != 200:
+            if not active:
+                active = {
+                    "kind": "Failure",
+                    "start": r["ts"],
+                    "state": "Open",
+                    "checks": 0,
+                    "code": r["code"],
+                }
+                events.append(active)
+            active["checks"] += 1
+        elif active:
+            active.update(state="Recovered", end=r["ts"])
+            active = None
+        previous = r["ts"]
+    if previous is not None and now - previous > 45:
+        if active:
+            active["state"] = "Unknown"
+        events.append({"kind": "Gap", "start": previous, "end": now, "state": "Stale"})
+    return {
+        "incidents": sum(e["kind"] == "Failure" for e in events),
+        "gaps": sum(e["kind"] == "Gap" for e in events),
+        "events": events[-40:][::-1],
+        "series": {
+            str(seconds): aggregate(rows, now, seconds)
+            for seconds in (900, 3600, 86400)
+        },
+    }
+
+
+def aggregate(rows, now, seconds):
+    """Keep 60 equal time buckets. Empty intervals stay empty."""
+    groups = [[] for _ in range(60)]
+    for row in rows:
+        age = now - row["ts"]
+        if 0 <= age < seconds:
+            groups[59 - int(age * 60 / seconds)].append(row)
+    result = []
+    for group in groups:
+        if not group:
+            result.append(None)
+            continue
+        result.append(
+            {
+                "ms": max(r["ms"] for r in group),
+                "cpu": max(r["cpu"] for r in group),
+                "ram": max(r["ram"] for r in group),
+                "count": len(group),
+                "errors": sum(r["code"] != 200 for r in group),
+            }
+        )
+    return result

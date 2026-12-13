@@ -7,6 +7,7 @@ import sqlite3
 import threading
 import time
 from contextlib import asynccontextmanager, closing, nullcontext
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 from urllib.error import HTTPError
@@ -17,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 
 from assistant_local import explain
-from insights import diagnose, simulate
+from insights import diagnose, operations, simulate
 from posture import audit
 from telemetry import configure
 
@@ -73,9 +74,12 @@ def report():
                 "SELECT * FROM probes WHERE ts >= ? ORDER BY id", (time.time() - 86400,)
             )
         ]
+    now = time.time()
     latencies = sorted(r["ms"] for r in rows if r["code"] == 200)
     return {
         "count": len(rows),
+        "asof": now,
+        "operations": operations(rows, now),
         "insight": diagnose(
             rows, not rows or time.time() - rows[-1]["ts"] > INTERVAL * 3
         ),
@@ -140,6 +144,8 @@ async def instrument(request: Request, call_next):
         or request.url.path
         not in {
             "/",
+            "/console.js",
+            "/console.css",
             "/health",
             "/ready",
             "/api/status",
@@ -169,14 +175,18 @@ async def instrument(request: Request, call_next):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
+        response.headers["Permissions-Policy"] = (
+            "camera=(), microphone=(), geolocation=()"
+        )
         if PUBLIC:
             response.headers["Content-Security-Policy"] = (
-                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+                "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
             )
         return response
 
 
 @app.get("/api/configuration")
+@lru_cache(maxsize=1)
 def configuration():
     return audit()
 
@@ -212,6 +222,18 @@ def index():
     return FileResponse(Path(__file__).with_name("index.html"))
 
 
+@app.get("/console.css", include_in_schema=False)
+def styles():
+    return FileResponse(Path(__file__).with_name("console.css"), media_type="text/css")
+
+
+@app.get("/console.js", include_in_schema=False)
+def script():
+    return FileResponse(
+        Path(__file__).with_name("console.js"), media_type="application/javascript"
+    )
+
+
 @app.get("/health")
 def health():
     return PlainTextResponse("ok")
@@ -219,7 +241,7 @@ def health():
 
 @app.get("/ready")
 def ready():
-    ok = not app.state.collector.done() and not report()["stale"]
+    ok = not app.state.collector.done() and not status()["stale"]
     return PlainTextResponse(
         "ready" if ok else "waiting", status_code=200 if ok else 503
     )

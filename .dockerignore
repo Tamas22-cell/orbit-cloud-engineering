@@ -13,3 +13,5 @@ infra/*
 !telemetry.py
 !assistant_local.py
 !insights.py
+!console.css
+!console.js

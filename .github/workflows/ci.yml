@@ -14,13 +14,15 @@ jobs:
       - run: pip install -r requirements.txt pyyaml kubernetes-validate==1.37.0
       - run: python -m unittest -v
       - run: python check_infra.py
+      - run: pip install playwright && python -m playwright install --only-shell chromium
       - name: Test public routes
         run: |
           ORBIT_PUBLIC=1 python app.py &
           pid=$!
           trap 'kill "$pid"' EXIT
-          sleep 4
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:8787/ready
           python check_public.py
+          python check_browser.py
       - run: pip install -r requirements-tracing.txt && python check_tracing.py
       - uses: hashicorp/setup-terraform@v3
         with:
