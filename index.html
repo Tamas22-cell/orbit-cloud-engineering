@@ -240,7 +240,7 @@
       <b><i></i>ORBIT</b><span id="state" role="status">Connecting…</span>
     </header>
     <h1>Cloud Engineering</h1>
-    <p>Local API · Checks every 15 seconds · Last 24 hours</p>
+    <p id="scope">Local API · Checks every 15 seconds · Last 24 hours</p>
     <div class="grid">
       <article>
         <small>Successful probes</small><strong id="rate">—</strong
@@ -531,6 +531,15 @@
       .catch(() => put("scale", "Configuration unavailable."));
 
     function render(d) {
+      if (d.public) {
+        put(
+          "scope",
+          "Live cloud demo · 15-second internal checks · History resets on restart or sleep",
+        );
+        document
+          .querySelectorAll('a[href="/docs"],a[href="/metrics"]')
+          .forEach((a) => (a.hidden = true));
+      }
       reliability(d);
       const h = d.history.slice(-60),
         r = h.at(-1),

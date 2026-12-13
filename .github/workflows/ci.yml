@@ -14,6 +14,13 @@ jobs:
       - run: pip install -r requirements.txt pyyaml kubernetes-validate==1.37.0
       - run: python -m unittest -v
       - run: python check_infra.py
+      - name: Test public routes
+        run: |
+          ORBIT_PUBLIC=1 python app.py &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          sleep 4
+          python check_public.py
       - run: pip install -r requirements-tracing.txt && python check_tracing.py
       - uses: hashicorp/setup-terraform@v3
         with:

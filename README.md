@@ -1,6 +1,6 @@
 # Orbit | Cloud Engineering
 
-Independent local observability lab. No existing application, cloud account, service credentials or external monitoring target is required. Orbit only probes its own loopback health endpoint. Use a private development machine. The console has no authentication and must not be exposed publicly.
+Independent local observability lab. No existing application, cloud account, service credentials or external monitoring target is required. Orbit only probes its own loopback health endpoint. Use a private development machine. Keep the default local mode private. For a hosted demonstration use the restricted public mode described below.
 
 ## Start on Windows
 
@@ -105,3 +105,7 @@ $env:OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = "http://127.0.0.1:4318/v1/traces"
 ```
 
 Orbit exports route-level spans with response status. No request bodies or query strings are added. The SDK may attach environment metadata. The default container image omits tracing extras.
+
+## Public cloud demo
+
+Deploy the root Dockerfile as a single instance with ORBIT_PUBLIC=1, PORT=8787 and the health check path /health. Render also enables public mode automatically. The image listens on port 8787. The public demo displays only this instance's synthetic health probes, process CPU/RSS and the bundled configuration checks. It has no connection to other services or customer data. Interactive API docs, raw Prometheus metrics, write operations and Ollama are disabled. The status response is cached for up to three seconds. SQLite history is ephemeral and gaps do not count as successful probes. Check the deployment with python check_public.py followed by the HTTPS URL.

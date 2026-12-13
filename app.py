@@ -24,6 +24,7 @@ from telemetry import configure
 DB = Path(os.getenv("CLOUD_DB", "data/probes.db"))
 INTERVAL = 15
 PORT = 8787
+PUBLIC = os.getenv("ORBIT_PUBLIC") == "1" or bool(os.getenv("RENDER"))
 
 
 class DirectOnly(HTTPRedirectHandler):
@@ -79,7 +80,8 @@ def report():
             rows, not rows or time.time() - rows[-1]["ts"] > INTERVAL * 3
         ),
         "tracing": bool(os.getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")),
-        "ai": bool(os.getenv("ORBIT_OLLAMA_MODEL")),
+        "public": PUBLIC,
+        "ai": not PUBLIC and bool(os.getenv("ORBIT_OLLAMA_MODEL")),
         "history": rows[-120:],
         "success": round(100 * len(latencies) / len(rows), 3) if rows else None,
         "p95": latencies[math.ceil(0.95 * len(latencies)) - 1] if latencies else None,
@@ -118,14 +120,37 @@ async def lifespan(app):
             await asyncio.to_thread(app.state.provider.shutdown)
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(
+    lifespan=lifespan,
+    docs_url=None if PUBLIC else "/docs",
+    redoc_url=None if PUBLIC else "/redoc",
+    openapi_url=None if PUBLIC else "/openapi.json",
+)
 
 
 lock = threading.Lock()
+status_lock = threading.Lock()
+cache = {}
 
 
 @app.middleware("http")
 async def instrument(request: Request, call_next):
+    if PUBLIC and (
+        request.method not in {"GET", "HEAD"}
+        or request.url.path
+        not in {
+            "/",
+            "/health",
+            "/ready",
+            "/api/status",
+            "/api/configuration",
+            "/api/scenario/timeout",
+            "/api/scenario/latency",
+            "/api/scenario/cpu",
+            "/api/scenario/memory",
+        }
+    ):
+        return PlainTextResponse("Not found", status_code=404)
     provider = getattr(app.state, "provider", None)
     ctx = (
         provider.get_tracer("orbit").start_as_current_span(
@@ -144,6 +169,10 @@ async def instrument(request: Request, call_next):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
+        if PUBLIC:
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+            )
         return response
 
 
@@ -198,7 +227,13 @@ def ready():
 
 @app.get("/api/status")
 def status():
-    return report()
+    if not PUBLIC:
+        return report()
+    with status_lock:
+        now = time.monotonic()
+        if now >= cache.get("until", 0):
+            cache.update(until=now + 3, data=report())
+        return cache["data"]
 
 
 @app.get("/metrics")
