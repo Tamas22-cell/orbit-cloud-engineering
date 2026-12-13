@@ -1,3 +1,5 @@
+[![ORBIT Cloud Engineering – Open the live dashboard](./assets/orbit-cloud-engineering.png)](https://orbit-cloud-engineering.onrender.com/)
+
 # Orbit | Cloud Engineering
 
 [Open the live Orbit dashboard](https://orbit-cloud-engineering.onrender.com/) · [CI checks](https://github.com/Tamas22-cell/orbit-cloud-engineering/actions)
