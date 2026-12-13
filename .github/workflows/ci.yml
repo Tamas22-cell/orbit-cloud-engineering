@@ -36,10 +36,10 @@ jobs:
           trap 'docker compose logs orbit; docker compose down -v' EXIT
           docker compose config --quiet
           docker compose up --build -d
-          curl -fsS --retry 12 --retry-connrefused --retry-delay 3 http://127.0.0.1:8787/ready
+          curl -fsS --retry 12 --retry-all-errors --max-time 6 --retry-delay 3 http://127.0.0.1:8787/ready
           python load_test.py
           docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 3 -u "admin:$GRAFANA_PASSWORD" http://127.0.0.1:3000/api/health
+          curl -fsS --retry 10 --retry-all-errors --max-time 6 --retry-delay 3 -u "admin:$GRAFANA_PASSWORD" http://127.0.0.1:3000/api/health
           for i in {1..15}; do
             if curl -fsS -u "admin:$GRAFANA_PASSWORD" http://127.0.0.1:3000/api/dashboards/uid/orbit-overview >/dev/null &&
                curl -fsSG --data-urlencode 'query=up{job="orbit"}' http://127.0.0.1:9090/api/v1/query | jq -e '.data.result[0].value[1]=="1"'; then exit 0; fi

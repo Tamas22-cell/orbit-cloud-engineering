@@ -1,5 +1,9 @@
 # Orbit | Cloud Engineering
 
+[Open the live Orbit dashboard](https://orbit-cloud-engineering.onrender.com/) · [CI checks](https://github.com/Tamas22-cell/orbit-cloud-engineering/actions)
+
+The free demo can take a moment to wake up. It measures its own API and keeps temporary probe history.
+
 Independent local observability lab. No existing application, cloud account, service credentials or external monitoring target is required. Orbit only probes its own loopback health endpoint. Use a private development machine. Keep the default local mode private. For a hosted demonstration use the restricted public mode described below.
 
 ## Start on Windows
