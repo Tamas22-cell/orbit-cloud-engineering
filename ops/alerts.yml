@@ -1,0 +1,9 @@
+groups:
+  - name: availability
+    rules:
+      - alert: OrbitUnreachable
+        expr: up{job="orbit"} == 0 or cloud_fresh == 0 or cloud_up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Orbit probe or metrics unavailable for one minute

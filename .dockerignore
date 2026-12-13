@@ -1,0 +1,15 @@
+*
+!requirements.txt
+!app.py
+!index.html
+!load_test.py
+!recovery.py
+
+!compose.yaml
+!infra/
+infra/*
+!infra/*.yaml
+!posture.py
+!telemetry.py
+!assistant_local.py
+!insights.py

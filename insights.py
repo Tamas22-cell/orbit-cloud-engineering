@@ -1,0 +1,51 @@
+"""Deterministic diagnosis. Scenarios use private copies of samples."""
+
+from statistics import median
+
+TARGET = 99.5
+MIN_SAMPLES = 20
+
+
+def diagnose(rows, stale=False):
+    alerts = []
+    failures = sum(row["code"] != 200 for row in rows)
+    # One failed probe per 200 observations is within this lab's objective.
+    budget = len(rows) // 200 - failures
+    if stale:
+        alerts.append("Telemetry is missing or stale. Check the collector first.")
+    if rows and rows[-1]["code"] != 200:
+        alerts.append("Health check failed. Check the API process and local port 8787.")
+    baseline = [r for r in rows[:-1][-60:] if r["code"] == 200]
+    if len(baseline) >= MIN_SAMPLES and rows[-1]["code"] == 200:
+        for field, floor, advice in [
+            ("ms", 25, "Latency spike. Compare request traces and CPU usage."),
+            ("cpu", 20, "CPU spike. Inspect active workloads before scaling."),
+            ("ram", 32, "Memory spike. Inspect RSS trends and retained objects."),
+        ]:
+            center = median(r[field] for r in baseline)
+            mad = median(abs(r[field] - center) for r in baseline)
+            if rows[-1][field] > center + max(floor, 6 * 1.4826 * mad):
+                alerts.append(advice)
+    if budget < 0:
+        alerts.append("Probe error budget exceeded. Review failed checks in the log.")
+    return {
+        "objective": TARGET,
+        "remaining": budget if rows else None,
+        "failed": failures,
+        "alerts": alerts,
+        "baseline": len(baseline),
+        "coverage": round(100 * min(1, len(rows) / 5760), 2),
+    }
+
+
+def simulate(scenario):
+    rows = [{"code": 200, "ms": 5, "cpu": 2, "ram": 50} for _ in range(25)]
+    rows[-1].update(
+        {
+            "timeout": {"code": 0, "ms": 3000},
+            "latency": {"ms": 450},
+            "cpu": {"cpu": 95},
+            "memory": {"ram": 220},
+        }[scenario]
+    )
+    return diagnose(rows)
