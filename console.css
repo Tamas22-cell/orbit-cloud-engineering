@@ -201,6 +201,11 @@ footer {
 .pair {
   grid-template-columns: 1fr 1fr;
 }
+.triple {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
 .rates {
   grid-template-columns: repeat(3, 1fr);
 }
@@ -368,6 +373,7 @@ footer {
     grid-template-columns: 1fr 1fr;
   }
   .pair,
+  .triple,
   .rates {
     grid-template-columns: minmax(0, 1fr);
   }
