@@ -1,4 +1,4 @@
-[![ORBIT Cloud Engineering – Open the live dashboard](./assets/orbit-cloud-engineering.png)](https://orbit-cloud-engineering.onrender.com/)
+[![ORBIT Cloud Engineering – Open the live dashboard](./assets/orbit-cloud-engineering.jpg)](https://orbit-cloud-engineering.onrender.com/)
 
 # Orbit | Cloud Engineering
 
