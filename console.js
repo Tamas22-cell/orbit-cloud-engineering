@@ -232,9 +232,44 @@ async function actions() {
     );
   }
 }
+async function securityChecks() {
+  try {
+    const res = await fetch(
+      "https://api.github.com/repos/Tamas22-cell/orbit-cloud-engineering/actions/workflows/security.yml/runs?branch=main&per_page=1",
+      { credentials: "omit", signal: AbortSignal.timeout(10000) },
+    );
+    if (!res.ok) throw Error();
+    const run = (await res.json()).workflow_runs?.[0];
+    el("securityRun").replaceChildren();
+    if (!run || !Number.isSafeInteger(run.id)) {
+      put("securityStatus", "No security runs reported on main.");
+      return;
+    }
+    const result = run.conclusion || run.status;
+    put(
+      "securityStatus",
+      "Automated dependency and code scan · " +
+        new Date(run.updated_at).toLocaleString("en-GB"),
+    );
+    entry(
+      "securityRun",
+      "#" + run.run_number + " · " + run.head_sha.slice(0, 7),
+      result,
+      result === "success" ? "ok" : result === "failure" ? "bad" : "",
+      repo + "/actions/runs/" + run.id,
+    );
+  } catch {
+    el("securityRun").replaceChildren();
+    put("securityStatus", "GitHub data unavailable. Open Security checks for results.");
+  }
+}
 actions();
+securityChecks();
 setInterval(() => {
-  if (!document.hidden) actions();
+  if (!document.hidden) {
+    actions();
+    securityChecks();
+  }
 }, 300000);
 const units = { ms: "ms", cpu: "%", ram: "MiB" };
 let range = 900,
