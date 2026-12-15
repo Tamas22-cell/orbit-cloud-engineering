@@ -1,4 +1,4 @@
-[![ORBIT Cloud Engineering – Open the live dashboard](./assets/orbit-cloud-engineering.jpg)](https://orbit-cloud-engineering.onrender.com/)
+[![ORBIT Cloud Engineering – Open the live dashboard](./assets/orbit-cloud-engineering.png)](https://orbit-cloud-engineering.onrender.com/)
 
 # Orbit | Cloud Engineering
 
@@ -51,6 +51,10 @@ docker compose ps
 ```
 
 Open Grafana at http://127.0.0.1:3000 with admin and the chosen password. Select **Orbit | Cloud Engineering**. Prometheus at http://127.0.0.1:9090 scrapes the app from a separate container. The OrbitUnreachable rule fires after one minute of failed checks or stale data. Inspect /alerts on Prometheus. No notifications are sent. The stack cannot detect its entire host going offline. Use docker compose down to stop it while preserving volumes. Keep the password for the existing Grafana volume.
+
+## Automated security maintenance
+
+The Security checks workflow audits both runtime and optional tracing dependencies with pip-audit and scans application Python files with Bandit. It runs on pushes and pull requests to main, every Monday, and on manual request. Dependabot checks Python packages and GitHub Actions weekly and opens grouped update pull requests. Review dependency updates and workflow results before merging. Security scans do not replace production monitoring or a manual review.
 
 ## Recovery drill
 
