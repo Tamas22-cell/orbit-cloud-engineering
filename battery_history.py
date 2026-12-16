@@ -33,5 +33,6 @@ class History:
             result.append({"component": name, "latest": last,
                            "stale": last is None or now-last["checked_at"] > 360,
                            "samples": len(samples),
+                           "history": [{"checked_at": row["checked_at"], "latency_ms": row["latency_ms"], "state": row["state"]} for row in samples],
                            "success_percent": round(100*len(good)/len(samples), 2) if samples else None})
         return {"components": result, "asof": now}
