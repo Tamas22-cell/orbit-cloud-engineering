@@ -101,6 +101,19 @@ function render(data) {
       const p = document.createElement("p"); p.textContent = "No active incidents to analyze."; analysis.append(p);
     }
     cards.append(analysis);
+    const notifications = document.createElement("article");
+    const heading = document.createElement("h2");
+    heading.textContent = "Automatic dashboard alerts";
+    notifications.append(heading);
+    for (const alert of data.alerts || []) {
+      const p = document.createElement("p");
+      p.textContent = alert.severity.toUpperCase() + " | " + alert.component + " | " + alert.reason + " | Consecutive failures: " + alert.consecutive_failures;
+      notifications.append(p);
+    }
+    if (!(data.alerts || []).length) {
+      const p = document.createElement("p"); p.textContent = "No active alerts"; notifications.append(p);
+    }
+    cards.append(notifications);
     status.textContent = "Report: " + new Date(data.asof * 1000).toLocaleString();
 }
 document.getElementById("range").addEventListener("change", e => {

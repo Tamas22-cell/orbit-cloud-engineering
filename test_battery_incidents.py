@@ -29,3 +29,14 @@ class IncidentAnalysisTests(unittest.TestCase):
         self.assertIn("Possible shared", result[1]["hypothesis"])
         self.assertIn("1/1", result[1]["evidence"])
         self.assertEqual(analyze(report, []), [])
+
+
+class AlertTests(unittest.TestCase):
+    def test_repeated_failure(self):
+        from battery_incidents import alerts
+        component = {"component": "ipfs", "stale": False, "history": [{"state": "unreachable"}]}
+        incidents = [{"component": "ipfs", "severity": "high", "reason": "Timeout"}]
+        report = {"components": [component]}
+        self.assertEqual(alerts(report, incidents), [])
+        component["history"].append({"state": "unreachable"})
+        self.assertEqual(alerts(report, incidents)[0]["consecutive_failures"], 2)
