@@ -20,7 +20,12 @@ async def collect(history):
 
 @asynccontextmanager
 async def lifespan(app):
-    app.state.history = History(os.getenv("BATTERY_MONITOR_DB", "data/battery-monitor.db"))
+    dsn = os.getenv("BATTERY_MONITOR_DATABASE_URL")
+    if dsn:
+        from battery_postgres import PostgresHistory
+        app.state.history = await asyncio.to_thread(PostgresHistory, dsn)
+    else:
+        app.state.history = History(os.getenv("BATTERY_MONITOR_DB", "data/battery-monitor.db"))
     task = asyncio.create_task(collect(app.state.history))
     try:
         yield
