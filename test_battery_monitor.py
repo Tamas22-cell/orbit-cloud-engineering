@@ -68,6 +68,18 @@ class BatteryMonitorTests(unittest.TestCase):
         opener.open.side_effect = [Response(b'{"metadata_uri":"https://example.com"}')]
         self.assertEqual(probe("ipfs", opener)["state"], "invalid_response")
 
+    def test_ipfs_diagnostics(self):
+        opener = Mock()
+        cid = "Qm" + "a" * 44
+        opener.open.return_value = Response(json.dumps({"metadata_uri":"ipfs://" + cid}).encode())
+        lookup = probe("ipfs_lookup", opener)
+        self.assertEqual(lookup["state"], "healthy")
+        metadata = dict(serial_number="demo", manufacturer="demo", chemistry="LFP", capacity_wh=100, manufactured_at=1)
+        opener.open.return_value = Response(json.dumps(metadata).encode())
+        self.assertEqual(probe("ipfs_metadata", opener, lookup["metadata_uri"])["state"], "healthy")
+        opener.open.assert_called_with(BASE + "/ipfs/metadata/" + cid, timeout=35)
+        self.assertEqual(probe("ipfs_metadata", opener)["state"], "unreachable")
+
     def test_invalid(self):
         for body in (b"not json", b"x" * (MAX_BODY + 1)):
             opener = Mock()
