@@ -7,6 +7,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 BASE = "https://battery-passport-platform-lpu4.onrender.com"
 CHECKS = {"api": "/health", "ethereum": "/blockchain/status", "postgresql": "/database/status", "ipfs": "/batteries/0x70fce3c006b501615123a7cd6451536c50fd47c1d30e8f43ed65bf522c6201b5"}
+CHECKS["listener"] = "/listener/status"
 MAX_BODY = 16384
 
 class NoRedirect(HTTPRedirectHandler):
@@ -22,6 +23,11 @@ def healthy(name, payload):
         return payload.get("connected") is True and payload.get("chain_id") == 11155111
     if name == "postgresql":
         return payload.get("connected") is True and payload.get("database") == "PostgreSQL"
+    if name == "listener":
+        lag = payload.get("lag_blocks")
+        age = payload.get("checkpoint_age_seconds")
+        return (payload.get("status") == "caught_up" and type(lag) is int
+                and 0 <= lag <= 12 and type(age) in (int, float) and 0 <= age <= 300)
     if name == "ipfs":
         return all(key in payload for key in ("serial_number", "manufacturer", "chemistry", "capacity_wh", "manufactured_at"))
     return False
