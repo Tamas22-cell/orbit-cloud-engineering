@@ -2,7 +2,7 @@ async function refresh() {
   const status = document.getElementById("status");
   const cards = document.getElementById("cards");
   try {
-    const response = await fetch("/api/battery", {cache:"no-store"});
+    const response = await fetch("api/battery", {cache:"no-store"});
     if (!response.ok) throw new Error("Unavailable");
     const data = await response.json();
     const items = data.components.map(c => {
