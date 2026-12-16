@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from battery_history import History
-from battery_incidents import diagnose, analyze
+from battery_incidents import diagnose, analyze, alerts
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +41,7 @@ def report():
     data = app.state.history.report()
     data['incidents'] = diagnose(data)
     data['analysis'] = analyze(data, data['incidents'])
+    data['alerts'] = alerts(data, data['incidents'])
     return data
 
 @app.get("/")
