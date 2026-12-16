@@ -93,6 +93,26 @@ function reliability(d) {
       : "",
   );
   el("signals").className = x?.alerts.length ? "bad" : "ok";
+  let guidance = el("incidentGuidance");
+  if (!guidance) {
+    guidance = document.createElement("p");
+    guidance.id = "incidentGuidance";
+    guidance.setAttribute("aria-live", "polite");
+    el("signals").after(guidance);
+  }
+  const lastProbe = d.history.at(-1);
+  const steps = [];
+  if (!lastProbe || d.stale) steps.push("Check collector availability and deployment logs.");
+  else if (lastProbe.code !== 200) steps.push("Inspect health endpoint and recent deployment logs.");
+  if (x?.alerts.length) {
+    const alerts = x.alerts.join(" ").toLowerCase();
+    if (/latency|slow/.test(alerts)) steps.push("Review p95 latency and upstream dependencies.");
+    if (/cpu/.test(alerts)) steps.push("Review CPU saturation and worker concurrency.");
+    if (/memory|ram/.test(alerts)) steps.push("Review RSS growth and container memory limits.");
+    if (!steps.length) steps.push("Inspect the incident timeline and recent probes.");
+  }
+  guidance.textContent = "Incident triage (rule-based): " + (steps.join(" ") || "No immediate action indicated by current probes.");
+
   el("explain").hidden = !(d.ai && x?.alerts.length);
   put(
     "trace",
