@@ -23,6 +23,21 @@ async function refresh() {
       return card;
     });
     cards.replaceChildren(...items);
+    const alerts = document.createElement("article");
+    const title = document.createElement("h2");
+    title.textContent = "Active incidents";
+    alerts.append(title);
+    for (const incident of data.incidents) {
+      const p = document.createElement("p");
+      p.textContent = incident.severity.toUpperCase() + " | " + incident.component + " | " + incident.reason;
+      alerts.append(p);
+    }
+    if (!data.incidents.length) {
+      const p = document.createElement("p");
+      p.textContent = "No active incidents detected";
+      alerts.append(p);
+    }
+    cards.append(alerts);
     status.textContent = "Report: " + new Date(data.asof * 1000).toLocaleString();
   } catch {
     cards.replaceChildren();
