@@ -555,7 +555,7 @@ function calculate() {
     n = el("units").valueAsNumber,
     idle = el("idle").valueAsNumber;
   const valid =
-    [...document.querySelectorAll("#finops input")].every(
+    [...document.querySelectorAll('#finops input[type="number"]')].every(
       (x) => x.validity.valid && (x.id.startsWith("price") || x.value !== ""),
     ) &&
     idle <= h &&
@@ -591,7 +591,7 @@ function calculate() {
       : "",
   );
 }
-for (const field of document.querySelectorAll("#finops input"))
+for (const field of document.querySelectorAll('#finops input[type="number"]'))
   field.oninput = calculate;
 calculate();
 
