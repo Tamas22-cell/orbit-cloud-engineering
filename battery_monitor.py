@@ -50,7 +50,8 @@ def probe(name, opener=None):
                     uri = payload.get("metadata_uri", "") if isinstance(payload, dict) else ""
                     if not isinstance(uri, str) or not re.fullmatch(r"ipfs://[a-zA-Z0-9]{20,120}", uri):
                         raise ValueError("Invalid metadata URI")
-                    with client.open(BASE + "/ipfs/metadata/" + uri[7:], timeout=5) as metadata:
+                    code = None  # The first response is not the IPFS response.
+                    with client.open(BASE + "/ipfs/metadata/" + uri[7:], timeout=35) as metadata:
                         code = metadata.status
                         raw = metadata.read(MAX_BODY + 1)
                         if len(raw) > MAX_BODY:
