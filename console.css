@@ -488,7 +488,8 @@ footer {
   max-width: 78%;
 }
 
-#importPlan { max-width: 100%; }
+#finops .row > label { min-width: 0; max-width: 100%; }
+#importPlan { display: block; width: 100%; max-width: 100%; }
 @media (max-width: 780px) {
   #finops input { font-size: 16px; }
   #finops button { min-height: 44px; }
