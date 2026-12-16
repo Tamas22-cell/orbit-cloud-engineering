@@ -36,6 +36,17 @@ class BatteryMonitorTests(unittest.TestCase):
         payload["final_soc_percent"] = 99
         self.assertFalse(healthy("digital_twin", payload))
 
+    def test_predictive_maintenance(self):
+        opener = Mock()
+        payload = {"score":85,"priority":"HIGH","factors":[{"points":p} for p in [30,15,20,10,10]]}
+        opener.open.return_value = Response(json.dumps(payload).encode())
+        self.assertEqual(probe("predictive_maintenance", opener)["state"], "healthy")
+        request = opener.open.call_args.args[0]
+        self.assertEqual(request.get_method(), "POST")
+        self.assertEqual(request.full_url, BASE + "/predictive-maintenance/assess")
+        payload["priority"] = "ROUTINE"
+        self.assertFalse(healthy("predictive_maintenance", payload))
+
     def test_success(self):
         opener = Mock()
         opener.open.return_value = Response(json.dumps({"status": "online"}).encode())
