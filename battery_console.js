@@ -1,3 +1,37 @@
+function plot(card, c, now) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns,"svg");
+  svg.setAttribute("viewBox","0 0 320 150");
+  svg.setAttribute("width","100%");
+  svg.setAttribute("role","img");
+  svg.setAttribute("aria-label","24 hour response latency; failed checks in red");
+  const add = (tag, attrs, value) => {
+    const e = document.createElementNS(ns,tag);
+    for (const [k,v] of Object.entries(attrs)) e.setAttribute(k,v);
+    if(value !== undefined) e.textContent=value;
+    svg.append(e); return e;
+  };
+  const rows = (c.history || []).filter(r=>Number.isFinite(r.latency_ms)&&Number.isFinite(r.checked_at));
+  const max = Math.max(100, ...rows.map(r=>r.latency_ms));
+  const x = r=>42+268*Math.max(0,Math.min(1,(r.checked_at-now+86400)/86400));
+  const y = r=>116-100*r.latency_ms/max;
+  for(const fraction of [0,.5,1]){
+    const yy=116-100*fraction;
+    add("line",{x1:42,y1:yy,x2:310,y2:yy,stroke:"#435365"});
+    add("text",{x:38,y:yy+4,fill:"#aab8c6","font-size":10,"text-anchor":"end"},Math.round(max*fraction));
+  }
+  add("text",{x:42,y:138,fill:"#aab8c6","font-size":11},"-24h");
+  add("text",{x:310,y:138,fill:"#aab8c6","font-size":11,"text-anchor":"end"},"Now");
+  let previous=null;
+  for(const r of rows){
+    if(previous && r.state==="healthy" && previous.state==="healthy" && r.checked_at-previous.checked_at<=420)
+      add("line",{x1:x(previous),y1:y(previous),x2:x(r),y2:y(r),stroke:"#38bdf8","stroke-width":1.5});
+    add("circle",{cx:x(r),cy:y(r),r:2.5,fill:r.state==="healthy"?"#38bdf8":"#fb7185"});
+    previous=r;
+  }
+  if(!rows.length) add("text",{x:175,y:70,fill:"#aab8c6","text-anchor":"middle","font-size":12},"Waiting for samples");
+  const label=document.createElement("p");label.textContent="24h latency (ms) · red = failed check";card.append(label,svg);
+}
 async function refresh() {
   const status = document.getElementById("status");
   const cards = document.getElementById("cards");
@@ -20,6 +54,8 @@ async function refresh() {
       for (const line of lines) {
         const p = document.createElement("p"); p.textContent = line; card.append(p);
       }
+      card.firstElementChild.style.color = c.stale ? '#fbbf24' : c.latest.state === 'healthy' ? '#4ade80' : '#fb7185';
+      plot(card,c,data.asof);
       return card;
     });
     cards.replaceChildren(...items);
