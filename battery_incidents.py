@@ -28,6 +28,8 @@ def analyze(report, incidents):
         "api": "Check Battery Render deployment, health endpoint and service logs.",
         "ethereum": "Check RPC availability, Sepolia connectivity and rate limits.",
         "postgresql": "Check Neon connectivity, compute wake-up and query latency.",
+        "ipfs_lookup": "Check blockchain battery record lookup and metadata URI.",
+        "ipfs_metadata": "Check Battery metadata endpoint and Pinata gateway.",
         "ipfs": "Check metadata URI, Pinata gateway availability and response time.",
         "predictive_maintenance": "Check screening endpoint and expected synthetic risk score.",
         "digital_twin": "Check simulation endpoint and deterministic energy/thermal model output.",
