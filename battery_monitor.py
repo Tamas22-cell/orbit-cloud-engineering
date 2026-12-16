@@ -14,6 +14,9 @@ TWIN_INPUT = {"capacity_kwh":75,"soh_percent":90,"initial_soc_percent":80,
               "power_kw":20,"efficiency_percent":95,"ambient_c":25,
               "initial_temperature_c":25,"thermal_resistance_c_per_kw":1,
               "thermal_capacity_kwh_per_c":1,"duration_minutes":15}
+CHECKS["predictive_maintenance"] = "/predictive-maintenance/assess"
+MAINTENANCE_INPUT = {"soh_percent":65,"temperature_c":45,"cell_imbalance_mv":110,
+                     "cycles":2100,"degradation_pct_per_100_cycles":3}
 MAX_BODY = 16384
 
 class NoRedirect(HTTPRedirectHandler):
@@ -40,6 +43,12 @@ def healthy(name, payload):
         return (type(soc) in (int,float) and math.isfinite(soc) and abs(soc - (80 - 5 / .95 / 67.5 * 100)) < .01
                 and type(temp) in (int,float) and math.isfinite(temp) and 25 <= temp <= 27
                 and isinstance(payload.get("points"), list) and len(payload["points"]) == 4)
+    if name == "predictive_maintenance":
+        factors = payload.get("factors")
+        return (payload.get("score") == 85 and payload.get("priority") == "HIGH"
+                and isinstance(factors, list) and len(factors) == 5
+                and all(isinstance(f, dict) for f in factors)
+                and [f.get("points") for f in factors] == [30,15,20,10,10])
     if name == "ipfs":
         return all(key in payload for key in ("serial_number", "manufacturer", "chemistry", "capacity_wh", "manufactured_at"))
     return False
@@ -54,6 +63,9 @@ def probe(name, opener=None):
         target = BASE + path
         if name == "digital_twin":
             target = Request(target, data=json.dumps(TWIN_INPUT).encode(),
+                             headers={"Content-Type":"application/json"}, method="POST")
+        if name == "predictive_maintenance":
+            target = Request(target, data=json.dumps(MAINTENANCE_INPUT).encode(),
                              headers={"Content-Type":"application/json"}, method="POST")
         with client.open(target, timeout=5) as response:
             code = response.status
