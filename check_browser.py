@@ -50,6 +50,13 @@ with sync_playwright() as pw:
     assert page.input_value("#price0") == "0.1"
     assert page.input_value("#idle") == "100"
     assert "restored" in page.inner_text("#planStatus")
+    page.fill("#price0", "0.05")
+    assert "36.50 less" in page.inner_text("#planComparison")
+    page.fill("#fixed0", "50")
+    assert "13.50 more" in page.inner_text("#planComparison")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.fill("#fixed0", "0")
+    page.fill("#price0", "0.1")
     with page.expect_download() as job:
         page.click("#exportPlan")
     plan_bytes = job.value.path().read_bytes()
@@ -65,6 +72,7 @@ with sync_playwright() as pw:
     assert "Could not import" in page.inner_text("#planStatus")
     assert page.input_value("#price0") == "0.1"
     page.fill("#idle", "740")
+    assert not page.inner_text("#planComparison")
     assert "cannot exceed" in page.inner_text("#estimate")
     page.click("#savePlan")
     assert "Could not save" in page.inner_text("#planStatus")
