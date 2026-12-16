@@ -24,6 +24,18 @@ class BatteryMonitorTests(unittest.TestCase):
             self.assertEqual(probe("listener", opener)["state"], expected)
             opener.open.assert_called_once_with(BASE + "/listener/status", timeout=5)
 
+    def test_digital_twin(self):
+        opener = Mock()
+        payload = {"final_soc_percent":80 - 5 / .95 / 67.5 * 100,
+                   "final_temperature_c":25.2,"points":[{}, {}, {}, {}]}
+        opener.open.return_value = Response(json.dumps(payload).encode())
+        self.assertEqual(probe("digital_twin", opener)["state"], "healthy")
+        request = opener.open.call_args.args[0]
+        self.assertEqual(request.get_method(), "POST")
+        self.assertEqual(request.full_url, BASE + "/digital-twin/simulate")
+        payload["final_soc_percent"] = 99
+        self.assertFalse(healthy("digital_twin", payload))
+
     def test_success(self):
         opener = Mock()
         opener.open.return_value = Response(json.dumps({"status": "online"}).encode())

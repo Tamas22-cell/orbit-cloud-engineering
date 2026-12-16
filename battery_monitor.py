@@ -1,13 +1,19 @@
 """Opt-in, read-only Battery Passport probes. No automatic startup or app changes."""
 import json
+import math
 import re
 import time
 from urllib.error import HTTPError, URLError
-from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 BASE = "https://battery-passport-platform-lpu4.onrender.com"
 CHECKS = {"api": "/health", "ethereum": "/blockchain/status", "postgresql": "/database/status", "ipfs": "/batteries/0x70fce3c006b501615123a7cd6451536c50fd47c1d30e8f43ed65bf522c6201b5"}
 CHECKS["listener"] = "/listener/status"
+CHECKS["digital_twin"] = "/digital-twin/simulate"
+TWIN_INPUT = {"capacity_kwh":75,"soh_percent":90,"initial_soc_percent":80,
+              "power_kw":20,"efficiency_percent":95,"ambient_c":25,
+              "initial_temperature_c":25,"thermal_resistance_c_per_kw":1,
+              "thermal_capacity_kwh_per_c":1,"duration_minutes":15}
 MAX_BODY = 16384
 
 class NoRedirect(HTTPRedirectHandler):
@@ -28,6 +34,12 @@ def healthy(name, payload):
         age = payload.get("checkpoint_age_seconds")
         return (payload.get("status") == "caught_up" and type(lag) is int
                 and 0 <= lag <= 12 and type(age) in (int, float) and 0 <= age <= 300)
+    if name == "digital_twin":
+        soc = payload.get("final_soc_percent")
+        temp = payload.get("final_temperature_c")
+        return (type(soc) in (int,float) and math.isfinite(soc) and abs(soc - (80 - 5 / .95 / 67.5 * 100)) < .01
+                and type(temp) in (int,float) and math.isfinite(temp) and 25 <= temp <= 27
+                and isinstance(payload.get("points"), list) and len(payload["points"]) == 4)
     if name == "ipfs":
         return all(key in payload for key in ("serial_number", "manufacturer", "chemistry", "capacity_wh", "manufactured_at"))
     return False
@@ -39,7 +51,11 @@ def probe(name, opener=None):
     state = "unreachable"
     try:
         client = opener or build_opener(ProxyHandler({}), NoRedirect())
-        with client.open(BASE + path, timeout=5) as response:
+        target = BASE + path
+        if name == "digital_twin":
+            target = Request(target, data=json.dumps(TWIN_INPUT).encode(),
+                             headers={"Content-Type":"application/json"}, method="POST")
+        with client.open(target, timeout=5) as response:
             code = response.status
             raw = response.read(MAX_BODY + 1)
             if len(raw) > MAX_BODY:
