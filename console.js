@@ -323,7 +323,10 @@ function graph() {
     for (const id of ["peak", "latest", "start", "end", "detail"]) put(id, "");
     return;
   }
-  const groups = data.operations.series[range],
+  const allGroups = data.operations.series[range],
+    first = allGroups.findIndex(Boolean),
+    offset = first < 0 ? 0 : first,
+    groups = allGroups.slice(offset),
     values = groups.filter(Boolean);
   el("learning").hidden = values.length >= 3;
   put(
@@ -339,9 +342,9 @@ function graph() {
   );
   put(
     "latest",
-    range / 60 + "s intervals · " + values.length + "/60 populated",
+    range / 60 + "s intervals · " + values.length + "/" + groups.length + " shown · " + values.length + "/60 recorded",
   );
-  put("start", clock(data.asof - range));
+  put("start", clock(data.asof - range + (offset * range) / 60));
   put("end", clock(data.asof));
   function shape(tag, attrs) {
     const node = document.createElementNS(chart.namespaceURI, tag);
@@ -351,20 +354,20 @@ function graph() {
   let last = null;
   groups.forEach((g, i) => {
     const b = document.createElement("button");
-    b.dataset.index = i;
+    b.dataset.index = i + offset;
     b.className = g ? (g.errors ? "fail" : "pass") : "";
     b.title =
-      clock(data.asof - range + (i * range) / 60) +
+      clock(data.asof - range + ((i + offset) * range) / 60) +
       " · " +
       (g ? g[key] + " " + units[key] : "No data");
     b.setAttribute("aria-label", b.title);
-    b.onclick = () => inspect(i);
+    b.onclick = () => inspect(i + offset);
     el("bars").append(b);
     if (!g) {
       last = null;
       return;
     }
-    const x = i * 15 + 7.5,
+    const x = (i + 0.5) * 900 / groups.length,
       y = 160 - (148 * g[key]) / (peak || 1);
     if (last)
       shape("line", {
@@ -392,7 +395,7 @@ function graph() {
     });
     last = { x, y };
   });
-  if (chosen !== null) inspect(chosen);
+  if (chosen !== null && chosen >= offset) inspect(chosen);
   else
     put(
       "detail",
