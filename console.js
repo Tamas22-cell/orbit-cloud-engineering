@@ -113,6 +113,33 @@ function reliability(d) {
   }
   guidance.textContent = "Incident triage (rule-based): " + (steps.join(" ") || "No immediate action indicated by current probes.");
 
+  let monitor = el("resourceWarnings");
+  if (!monitor) {
+    monitor = document.createElement("section");
+    monitor.id = "resourceWarnings";
+    guidance.after(monitor);
+  }
+  const heading = document.createElement("strong");
+  heading.textContent = "Live resource thresholds";
+  monitor.replaceChildren(heading);
+  const checks = [
+    ["Latency", lastProbe?.ms, 250, "ms"],
+    ["CPU", lastProbe?.cpu, 85, "%"],
+    ["RSS", lastProbe?.ram, 400, "MiB"],
+    ["Probe success", d.count >= 200 ? d.success : null, 99.5, "%"],
+  ];
+  for (const [label, value, limit, unit] of checks) {
+    const row = document.createElement("p");
+    const known = !d.stale && Number.isFinite(value);
+    const warning = known && (label === "Probe success" ? value < limit : value > limit);
+    row.className = known ? (warning ? "bad" : "ok") : "";
+    row.textContent = label + ": " + (known ? value + " " + unit + (warning ? " · Threshold exceeded" : " · Within threshold") : "No fresh data / insufficient samples");
+    monitor.append(row);
+  }
+  const note = document.createElement("small");
+  note.textContent = "Instantaneous dashboard checks; Prometheus sustained alerts are separate.";
+  monitor.append(note);
+
   el("explain").hidden = !(d.ai && x?.alerts.length);
   put(
     "trace",
