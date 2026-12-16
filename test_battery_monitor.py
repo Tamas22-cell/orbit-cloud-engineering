@@ -17,6 +17,13 @@ class BatteryMonitorTests(unittest.TestCase):
         self.assertFalse(healthy("postgresql", {"connected": False}))
         self.assertFalse(healthy("api", []))
 
+    def test_listener(self):
+        for status, lag, age, expected in [("caught_up", 2, 15, "healthy"), ("lagging", 20, 15, "degraded"), ("caught_up", 0, 301, "degraded"), ("waiting", None, None, "degraded")]:
+            opener = Mock()
+            opener.open.return_value = Response(json.dumps(dict(status=status, lag_blocks=lag, checkpoint_age_seconds=age)).encode())
+            self.assertEqual(probe("listener", opener)["state"], expected)
+            opener.open.assert_called_once_with(BASE + "/listener/status", timeout=5)
+
     def test_success(self):
         opener = Mock()
         opener.open.return_value = Response(json.dumps({"status": "online"}).encode())
