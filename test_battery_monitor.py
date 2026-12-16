@@ -24,6 +24,16 @@ class BatteryMonitorTests(unittest.TestCase):
         self.assertEqual(result["state"], "healthy")
         opener.open.assert_called_once_with(BASE + CHECKS["api"], timeout=5)
 
+    def test_ipfs(self):
+        opener = Mock()
+        cid = "Qm" + "a" * 44
+        metadata = dict(serial_number="demo", manufacturer="demo", chemistry="LFP", capacity_wh=100, manufactured_at=1)
+        opener.open.side_effect = [Response(json.dumps({"metadata_uri": "ipfs://" + cid}).encode()), Response(json.dumps(metadata).encode())]
+        self.assertEqual(probe("ipfs", opener)["state"], "healthy")
+        self.assertEqual(opener.open.call_args.args[0], BASE + "/ipfs/metadata/" + cid)
+        opener.open.side_effect = [Response(b'{"metadata_uri":"https://example.com"}')]
+        self.assertEqual(probe("ipfs", opener)["state"], "invalid_response")
+
     def test_invalid(self):
         for body in (b"not json", b"x" * (MAX_BODY + 1)):
             opener = Mock()
