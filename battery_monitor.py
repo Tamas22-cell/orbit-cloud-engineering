@@ -1,11 +1,12 @@
 """Opt-in, read-only Battery Passport probes. No automatic startup or app changes."""
 import json
+import re
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 BASE = "https://battery-passport-platform-lpu4.onrender.com"
-CHECKS = {"api": "/health", "ethereum": "/blockchain/status", "postgresql": "/database/status"}
+CHECKS = {"api": "/health", "ethereum": "/blockchain/status", "postgresql": "/database/status", "ipfs": "/batteries/0x70fce3c006b501615123a7cd6451536c50fd47c1d30e8f43ed65bf522c6201b5"}
 MAX_BODY = 16384
 
 class NoRedirect(HTTPRedirectHandler):
@@ -21,6 +22,8 @@ def healthy(name, payload):
         return payload.get("connected") is True and payload.get("chain_id") == 11155111
     if name == "postgresql":
         return payload.get("connected") is True and payload.get("database") == "PostgreSQL"
+    if name == "ipfs":
+        return all(key in payload for key in ("serial_number", "manufacturer", "chemistry", "capacity_wh", "manufactured_at"))
     return False
 
 def probe(name, opener=None):
@@ -37,6 +40,16 @@ def probe(name, opener=None):
                 state = "invalid_response"
             else:
                 payload = json.loads(raw)
+                if name == "ipfs":
+                    uri = payload.get("metadata_uri", "") if isinstance(payload, dict) else ""
+                    if not isinstance(uri, str) or not re.fullmatch(r"ipfs://[a-zA-Z0-9]{20,120}", uri):
+                        raise ValueError("Invalid metadata URI")
+                    with client.open(BASE + "/ipfs/metadata/" + uri[7:], timeout=5) as metadata:
+                        code = metadata.status
+                        raw = metadata.read(MAX_BODY + 1)
+                        if len(raw) > MAX_BODY:
+                            raise ValueError("Oversized metadata")
+                        payload = json.loads(raw)
                 state = "healthy" if code == 200 and healthy(name, payload) else "degraded"
     except HTTPError as exc:
         code = exc.code
