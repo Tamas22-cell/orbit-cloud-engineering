@@ -596,6 +596,41 @@ for (const field of document.querySelectorAll('#finops input[type="number"]'))
 calculate();
 
 
+const comparison = document.createElement("section");
+comparison.id = "planComparison";
+comparison.setAttribute("aria-live", "polite");
+el("savings").after(comparison);
+let baseline = null;
+
+function compareEstimate() {
+  comparison.replaceChildren();
+  if (!baseline) return;
+  let draft;
+  try {
+    draft = validatePlan(readPlan()).values;
+  } catch {
+    return;
+  }
+  const heading = document.createElement("strong");
+  heading.textContent = "Saved vs current estimate";
+  comparison.append(heading);
+  const amount = (values, i) => values["price" + i] === "" ? null :
+    Number((values.hours * values.units * values["price" + i] +
+      Number(values["fixed" + i])).toFixed(2));
+  vendors.forEach((vendor, i) => {
+    const before = amount(baseline, i), after = amount(draft, i);
+    if (before === null && after === null) return;
+    const row = document.createElement("p");
+    const format = (n) => n === null ? "No quote" : money(n);
+    const delta = before === null || after === null ? "" :
+      before === after ? " · unchanged" :
+      " · " + money(Math.abs(after - before)) + (after < before ? " less" : " more");
+    row.textContent = vendor + ": " + format(before) + " → " + format(after) + delta;
+    comparison.append(row);
+  });
+  comparison.hidden = comparison.childElementCount === 1;
+}
+
 const planKey = "orbitCostPlanV1";
 const planFields = [
   "hours", "units", "idle",
@@ -630,11 +665,14 @@ function applyPlan(plan) {
   validatePlan(plan);
   for (const id of planFields) el(id).value = plan.values[id];
   calculate();
+  compareEstimate();
 }
 el("savePlan").onclick = () => {
   try {
     const plan = validatePlan(readPlan());
     localStorage.setItem(planKey, JSON.stringify(plan));
+    baseline = plan.values;
+    compareEstimate();
     put("planStatus", "Saved on this device. The plan will return after reload.");
   } catch {
     put("planStatus", "Could not save. Check the inputs and browser storage permissions.");
@@ -673,6 +711,7 @@ el("importPlan").onchange = async (event) => {
   }
 };
 for (const id of planFields) {
+  el(id).addEventListener("input", compareEstimate);
   el(id).addEventListener("input", () =>
     put("planStatus", "Changes are not saved yet. Choose Save on this device."),
   );
@@ -680,7 +719,9 @@ for (const id of planFields) {
 try {
   const saved = localStorage.getItem(planKey);
   if (saved) {
-    applyPlan(JSON.parse(saved));
+    const restored = validatePlan(JSON.parse(saved));
+    baseline = restored.values;
+    applyPlan(restored);
     put("planStatus", "Saved plan restored from this device.");
   }
 } catch {
