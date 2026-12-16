@@ -63,7 +63,7 @@ function render(data) {
         "Latency: " + (c.latest ? c.latest.latency_ms + " ms" : "—"),
         "Observed success: " + (c.success_percent === null ? "—" : c.success_percent + "%"),
         "Samples: " + c.samples,
-        "Incident: " + (c.stale ? "No recent observation" : c.latest.state === "healthy" ? "None detected" : "Check upstream component")
+        "Incident: " + ((data.incidents || []).filter(i => i.component === c.component).map(i => i.severity.toUpperCase() + ": " + i.reason).join("; ") || "None detected")
       ];
       for (const line of lines) {
         const p = document.createElement("p"); p.textContent = line; card.append(p);
