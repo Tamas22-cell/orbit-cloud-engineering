@@ -29,6 +29,7 @@ def analyze(report, incidents):
         "ethereum": "Check RPC availability, Sepolia connectivity and rate limits.",
         "postgresql": "Check Neon connectivity, compute wake-up and query latency.",
         "ipfs": "Check metadata URI, Pinata gateway availability and response time.",
+        "digital_twin": "Check simulation endpoint and deterministic energy/thermal model output.",
         "listener": "Check checkpoint age, confirmed block lag and listener logs.",
     }
     components = {c["component"]: c for c in report["components"]}
