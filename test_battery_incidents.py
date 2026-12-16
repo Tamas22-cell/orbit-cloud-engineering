@@ -16,3 +16,16 @@ class IncidentTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IncidentAnalysisTests(unittest.TestCase):
+    def test_dependency_hypothesis(self):
+        from battery_incidents import analyze
+        report = {"components": [{"component": "api", "history": []},
+                                  {"component": "ipfs", "history": [{"state": "unreachable"}]}]}
+        incidents = [{"component": "api", "severity": "critical"},
+                     {"component": "ipfs", "severity": "high"}]
+        result = analyze(report, incidents)
+        self.assertIn("Possible shared", result[1]["hypothesis"])
+        self.assertIn("1/1", result[1]["evidence"])
+        self.assertEqual(analyze(report, []), [])
