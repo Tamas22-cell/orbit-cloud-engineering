@@ -2,6 +2,7 @@
 
 import asyncio
 import math
+import logging
 import os
 import sqlite3
 import threading
@@ -97,6 +98,7 @@ def report():
     latencies = sorted(r["ms"] for r in rows if r["code"] == 200)
     return {
         "count": len(rows),
+        "storage": "postgresql" if os.getenv("ORBIT_TELEMETRY_DATABASE_URL") else "sqlite",
         "asof": now,
         "operations": operations(rows, now),
         "insight": diagnose(
@@ -130,7 +132,14 @@ async def collect():
 
 @asynccontextmanager
 async def lifespan(app):
-    initialize()
+    try:
+        initialize()
+    except Exception:
+        if not os.getenv("ORBIT_TELEMETRY_DATABASE_URL"):
+            raise
+        logging.getLogger(__name__).error("PostgreSQL initialization failed; telemetry running in temporary SQLite mode")
+        os.environ.pop("ORBIT_TELEMETRY_DATABASE_URL", None)
+        initialize()
     app.state.provider = configure()
     task = asyncio.create_task(collect())
     app.state.collector = task
