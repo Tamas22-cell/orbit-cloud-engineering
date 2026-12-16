@@ -17,6 +17,8 @@ TWIN_INPUT = {"capacity_kwh":75,"soh_percent":90,"initial_soc_percent":80,
 CHECKS["predictive_maintenance"] = "/predictive-maintenance/assess"
 MAINTENANCE_INPUT = {"soh_percent":65,"temperature_c":45,"cell_imbalance_mv":110,
                      "cycles":2100,"degradation_pct_per_100_cycles":3}
+CHECKS["ipfs_lookup"] = CHECKS["ipfs"]
+CHECKS["ipfs_metadata"] = "/ipfs/metadata/"
 MAX_BODY = 16384
 
 class NoRedirect(HTTPRedirectHandler):
@@ -49,12 +51,18 @@ def healthy(name, payload):
                 and isinstance(factors, list) and len(factors) == 5
                 and all(isinstance(f, dict) for f in factors)
                 and [f.get("points") for f in factors] == [30,15,20,10,10])
-    if name == "ipfs":
+    if name == "ipfs_lookup":
+        return isinstance(payload.get("metadata_uri"), str) and bool(re.fullmatch(r"ipfs://[a-zA-Z0-9]{20,120}", payload["metadata_uri"]))
+    if name in ("ipfs", "ipfs_metadata"):
         return all(key in payload for key in ("serial_number", "manufacturer", "chemistry", "capacity_wh", "manufactured_at"))
     return False
 
-def probe(name, opener=None):
+def probe(name, opener=None, metadata_uri=None):
     path = CHECKS[name]
+    if name == "ipfs_metadata":
+        if not isinstance(metadata_uri, str) or not re.fullmatch(r"ipfs://[a-zA-Z0-9]{20,120}", metadata_uri):
+            return {"component":name,"state":"unreachable","http_status":None,"latency_ms":0,"checked_at":time.time()}
+        path += metadata_uri[7:]
     start = time.monotonic()
     code = None
     state = "unreachable"
@@ -67,7 +75,7 @@ def probe(name, opener=None):
         if name == "predictive_maintenance":
             target = Request(target, data=json.dumps(MAINTENANCE_INPUT).encode(),
                              headers={"Content-Type":"application/json"}, method="POST")
-        with client.open(target, timeout=5) as response:
+        with client.open(target, timeout=35 if name == "ipfs_metadata" else 5) as response:
             code = response.status
             raw = response.read(MAX_BODY + 1)
             if len(raw) > MAX_BODY:
@@ -94,12 +102,19 @@ def probe(name, opener=None):
         state = "invalid_response"
     except (OSError, URLError):
         state = "unreachable"
-    return {"component": name, "state": state, "http_status": code,
+    result = {"component": name, "state": state, "http_status": code,
             "latency_ms": round((time.monotonic() - start) * 1000, 2),
             "checked_at": time.time()}
+    if name == "ipfs_lookup" and state == "healthy":
+        result["metadata_uri"] = payload["metadata_uri"]
+    return result
 
 def snapshot():
-    return {"checks": [probe(name) for name in CHECKS]}
+    rows = [probe(name) for name in CHECKS if name not in ("ipfs_lookup", "ipfs_metadata")]
+    lookup = probe("ipfs_lookup")
+    uri = lookup.pop("metadata_uri", None)
+    rows.extend([lookup, probe("ipfs_metadata", metadata_uri=uri)])
+    return {"checks": rows}
 
 if __name__ == "__main__":
     print(json.dumps(snapshot(), indent=2))
