@@ -1,0 +1,38 @@
+"""Optional entrypoint; original Orbit app and its middleware remain unchanged."""
+import os
+from app import app as orbit
+from battery_console import app as battery
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
+
+enabled = os.getenv("ORBIT_BATTERY_ENABLED") == "1"
+
+@asynccontextmanager
+async def lifespan(app):
+    async with orbit.router.lifespan_context(orbit):
+        if enabled:
+            async with battery.router.lifespan_context(battery):
+                yield
+        else:
+            yield
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+@app.middleware("http")
+async def restrict_battery(request, call_next):
+    if request.url.path.startswith("/battery/"):
+        if not enabled or request.method not in {"GET", "HEAD"} or request.url.path not in {"/battery/", "/battery/api/battery", "/battery/battery-console.js"}:
+            return PlainTextResponse("Not found", status_code=404)
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        return response
+    return await call_next(request)
+
+if enabled:
+    app.mount("/battery", battery)
+app.mount("/", orbit)
