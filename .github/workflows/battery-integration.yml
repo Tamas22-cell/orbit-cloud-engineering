@@ -20,7 +20,7 @@ jobs:
         run: |
           docker run -d --name orbit-test -e ORBIT_PUBLIC=1 -p 127.0.0.1:8787:8787 orbit-battery-test
           trap 'docker logs orbit-test; docker rm -f orbit-test' EXIT
-          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8787/health | grep -x ok
+          curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:8787/health | grep -x ok
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/battery/)" = 404
       - name: Verify enabled extension without external network
         run: |
