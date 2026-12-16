@@ -1,8 +1,9 @@
 """Optional entrypoint; original Orbit app and its middleware remain unchanged."""
 import os
+import logging
 from app import app as orbit
 from battery_console import app as battery
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, AsyncExitStack
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse, HTMLResponse
 from pathlib import Path
@@ -12,10 +13,14 @@ enabled = os.getenv("ORBIT_BATTERY_ENABLED") == "1"
 @asynccontextmanager
 async def lifespan(app):
     async with orbit.router.lifespan_context(orbit):
-        if enabled:
-            async with battery.router.lifespan_context(battery):
-                yield
-        else:
+        async with AsyncExitStack() as stack:
+            app.state.battery_ready = False
+            if enabled:
+                try:
+                    await stack.enter_async_context(battery.router.lifespan_context(battery))
+                    app.state.battery_ready = True
+                except Exception:
+                    logging.getLogger(__name__).error('Battery startup failed; Orbit remains available')
             yield
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -25,6 +30,8 @@ async def restrict_battery(request, call_next):
     if request.url.path.startswith("/battery/"):
         if not enabled or request.method not in {"GET", "HEAD"} or request.url.path not in {"/battery/", "/battery/api/battery", "/battery/battery-console.js"}:
             return PlainTextResponse("Not found", status_code=404)
+        if request.url.path == '/battery/api/battery' and not getattr(app.state, 'battery_ready', False):
+            return PlainTextResponse('Battery monitoring unavailable', status_code=503)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
