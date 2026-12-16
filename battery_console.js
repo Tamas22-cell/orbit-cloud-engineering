@@ -88,6 +88,19 @@ function render(data) {
       alerts.append(p);
     }
     cards.append(alerts);
+    const analysis = document.createElement("article");
+    const analysisTitle = document.createElement("h2");
+    analysisTitle.textContent = "Incident analysis · rule-based";
+    analysis.append(analysisTitle);
+    for (const item of data.analysis || []) {
+      const p = document.createElement("p");
+      p.textContent = item.component + " | " + item.hypothesis + " | " + item.evidence + " | Next: " + item.next_action;
+      analysis.append(p);
+    }
+    if (!(data.analysis || []).length) {
+      const p = document.createElement("p"); p.textContent = "No active incidents to analyze."; analysis.append(p);
+    }
+    cards.append(analysis);
     status.textContent = "Report: " + new Date(data.asof * 1000).toLocaleString();
 }
 document.getElementById("range").addEventListener("change", e => {

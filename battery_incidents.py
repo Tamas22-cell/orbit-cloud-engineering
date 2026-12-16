@@ -20,3 +20,33 @@ def diagnose(report):
                           "observed_at":latest["checked_at"] if latest else None})
     order = {"critical":0,"high":1,"warning":2}
     return sorted(incidents, key=lambda item: order[item["severity"]])
+
+
+def analyze(report, incidents):
+    """Evidence-based hypotheses, never confirmed root causes."""
+    actions = {
+        "api": "Check Battery Render deployment, health endpoint and service logs.",
+        "ethereum": "Check RPC availability, Sepolia connectivity and rate limits.",
+        "postgresql": "Check Neon connectivity, compute wake-up and query latency.",
+        "ipfs": "Check metadata URI, Pinata gateway availability and response time.",
+        "listener": "Check checkpoint age, confirmed block lag and listener logs.",
+    }
+    components = {c["component"]: c for c in report["components"]}
+    api_failed = any(i["component"] == "api" and i["severity"] == "critical" for i in incidents)
+    result = []
+    for incident in incidents:
+        name = incident["component"]
+        c = components[name]
+        history = c.get("history", [])[-5:]
+        failures = sum(row["state"] != "healthy" for row in history)
+        hypothesis = "Cause undetermined; inspect component telemetry."
+        if api_failed and name != "api":
+            hypothesis = "Possible shared Battery API dependency failure; not independently confirmed."
+        elif failures >= 3:
+            hypothesis = "Repeated failed observations suggest a persistent or recurring issue."
+        elif incident["severity"] == "warning":
+            hypothesis = "Slow response or missing recent telemetry; cause unconfirmed."
+        result.append({"component": name, "hypothesis": hypothesis,
+                       "evidence": f"{failures}/{len(history)} recent observations failed",
+                       "next_action": actions.get(name, "Inspect component logs.")})
+    return result
