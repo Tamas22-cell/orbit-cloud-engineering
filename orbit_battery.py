@@ -4,7 +4,8 @@ from app import app as orbit
 from battery_console import app as battery
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, HTMLResponse
+from pathlib import Path
 
 enabled = os.getenv("ORBIT_BATTERY_ENABLED") == "1"
 
@@ -34,5 +35,15 @@ async def restrict_battery(request, call_next):
     return await call_next(request)
 
 if enabled:
+    @app.get("/")
+    def integrated_index():
+        html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+        html = html.replace('<div class="row">', '<div class="row"><a href="/battery/">Battery Monitoring</a>', 1)
+        return HTMLResponse(html, headers={
+            "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff",
+            "X-Frame-Options":"DENY", "Referrer-Policy":"no-referrer",
+            "Permissions-Policy":"camera=(), microphone=(), geolocation=()",
+            "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.github.com; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+        })
     app.mount("/battery", battery)
 app.mount("/", orbit)
