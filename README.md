@@ -37,7 +37,7 @@ python app.py
 - The FastAPI process checks /health every 15 seconds after the previous check completes. The dashboard refreshes independently. Use Refresh after startup.
 - Successful probes = HTTP 200 checks with the expected body divided by recorded checks in the last 24 hours. An absent sample is not counted. A stopped process cannot record its own downtime. P95 uses nearest rank on successful probes. The chart includes failures, in probe order. Code 0 indicates a connection failure or timeout.
 - CPU is process usage relative to one core. RSS measures process memory in MiB. Data older than 45 seconds is stale. Use one worker per database.
-- FinOps calculates hourly price × hours × instances + other costs. Values stay in the page and reset on reload. No provider billing API is connected.
+- FinOps calculates hourly price × hours × instances + other costs. Use Save on this device to restore the current plan after reload. Export/import JSON to transfer plans between devices. Private browsing and clearing site data can remove saved plans. No provider billing API is connected.
 - /ready reports probe freshness and collector health. /metrics exports Prometheus gauges. /api/status includes the last 120 probes and rolling statistics. /docs lists routes.
 
 ## Optional monitoring stack
