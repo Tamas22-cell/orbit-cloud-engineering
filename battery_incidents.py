@@ -50,3 +50,23 @@ def analyze(report, incidents):
                        "evidence": f"{failures}/{len(history)} recent observations failed",
                        "next_action": actions.get(name, "Inspect component logs.")})
     return result
+
+
+def alerts(report, incidents):
+    """Read-only dashboard alerts; no external delivery or remediation."""
+    components = {c["component"]: c for c in report["components"]}
+    result = []
+    for incident in incidents:
+        c = components[incident["component"]]
+        history = c.get("history", [])
+        streak = 0
+        for row in reversed(history):
+            if row["state"] == "healthy":
+                break
+            streak += 1
+        if incident["severity"] == "critical" or streak >= 2 or c["stale"]:
+            result.append({"component": incident["component"],
+                           "severity": incident["severity"],
+                           "reason": incident["reason"],
+                           "consecutive_failures": streak})
+    return result
