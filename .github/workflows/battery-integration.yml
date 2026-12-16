@@ -4,7 +4,7 @@ on:
     paths:
       - 'battery*'
       - 'orbit_battery.py'
-      - 'Dockerfile.battery'
+      - 'Dockerfile.battery*'
       - 'test_*battery*'
       - '.github/workflows/battery-integration.yml'
 permissions:
