@@ -39,7 +39,7 @@ def database():
     if url:
         import psycopg
         from psycopg.rows import dict_row
-        return psycopg.connect(url, connect_timeout=5, row_factory=dict_row)
+        return psycopg.connect(url.strip(), connect_timeout=5, sslmode="require", row_factory=dict_row)
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
     return con
@@ -134,10 +134,13 @@ async def collect():
 async def lifespan(app):
     try:
         initialize()
-    except Exception:
+    except Exception as exc:
         if not os.getenv("ORBIT_TELEMETRY_DATABASE_URL"):
             raise
-        logging.getLogger(__name__).error("PostgreSQL initialization failed; telemetry running in temporary SQLite mode")
+        logging.getLogger(__name__).error(
+            "PostgreSQL initialization failed (%s, SQLSTATE=%s); telemetry running in temporary SQLite mode",
+            type(exc).__name__, getattr(exc, "sqlstate", None) or "unavailable",
+        )
         os.environ.pop("ORBIT_TELEMETRY_DATABASE_URL", None)
         initialize()
     app.state.provider = configure()
