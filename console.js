@@ -323,8 +323,10 @@ function graph() {
     for (const id of ["peak", "latest", "start", "end", "detail"]) put(id, "");
     return;
   }
-  const groups = data.operations.series[range],
-    values = groups.filter(Boolean);
+  const allGroups = data.operations.series[range];
+  const first = allGroups.findIndex(Boolean);
+  const offset = first < 0 ? 0 : first;
+  const groups = allGroups.slice(offset), values = groups.filter(Boolean);
   el("learning").hidden = values.length >= 3;
   put(
     "learning",
@@ -341,7 +343,8 @@ function graph() {
     "latest",
     range / 60 + "s intervals · " + values.length + "/60 populated",
   );
-  put("start", clock(data.asof - range));
+  put("start", clock(data.asof - range + offset * range / 60));
+  el("bars").style.gridTemplateColumns = `repeat(${groups.length}, minmax(0, 1fr))`;
   put("end", clock(data.asof));
   function shape(tag, attrs) {
     const node = document.createElementNS(chart.namespaceURI, tag);
@@ -351,20 +354,20 @@ function graph() {
   let last = null;
   groups.forEach((g, i) => {
     const b = document.createElement("button");
-    b.dataset.index = i;
+    b.dataset.index = i + offset;
     b.className = g ? (g.errors ? "fail" : "pass") : "";
     b.title =
-      clock(data.asof - range + (i * range) / 60) +
+      clock(data.asof - range + ((i + offset) * range) / 60) +
       " · " +
       (g ? g[key] + " " + units[key] : "No data");
     b.setAttribute("aria-label", b.title);
-    b.onclick = () => inspect(i);
+    b.onclick = () => inspect(i + offset);
     el("bars").append(b);
     if (!g) {
       last = null;
       return;
     }
-    const x = i * 15 + 7.5,
+    const x = (i + 0.5) * 900 / groups.length,
       y = 160 - (148 * g[key]) / (peak || 1);
     if (last)
       shape("line", {
@@ -392,11 +395,11 @@ function graph() {
     });
     last = { x, y };
   });
-  if (chosen !== null) inspect(chosen);
+  if (chosen !== null && chosen >= offset) inspect(chosen);
   else
     put(
       "detail",
-      "Select a bar to inspect an interval. Missing samples are shown as gaps.",
+      "Select a bar to inspect an interval. Chart starts at the first recorded interval; missing samples remain gaps.",
     );
 }
 for (const b of document.querySelectorAll("#window button"))
