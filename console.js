@@ -555,7 +555,7 @@ function calculate() {
     n = el("units").valueAsNumber,
     idle = el("idle").valueAsNumber;
   const valid =
-    [...document.querySelectorAll("#finops input")].every(
+    [...document.querySelectorAll('#finops input[type="number"]')].every(
       (x) => x.validity.valid && (x.id.startsWith("price") || x.value !== ""),
     ) &&
     idle <= h &&
@@ -591,6 +591,139 @@ function calculate() {
       : "",
   );
 }
-for (const field of document.querySelectorAll("#finops input"))
+for (const field of document.querySelectorAll('#finops input[type="number"]'))
   field.oninput = calculate;
 calculate();
+
+
+const comparison = document.createElement("section");
+comparison.id = "planComparison";
+comparison.setAttribute("aria-live", "polite");
+el("savings").after(comparison);
+let baseline = null;
+
+function compareEstimate() {
+  comparison.replaceChildren();
+  if (!baseline) return;
+  let draft;
+  try {
+    draft = validatePlan(readPlan()).values;
+  } catch {
+    return;
+  }
+  const heading = document.createElement("strong");
+  heading.textContent = "Saved vs current estimate";
+  comparison.append(heading);
+  const amount = (values, i) => values["price" + i] === "" ? null :
+    Number((values.hours * values.units * values["price" + i] +
+      Number(values["fixed" + i])).toFixed(2));
+  vendors.forEach((vendor, i) => {
+    const before = amount(baseline, i), after = amount(draft, i);
+    if (before === null && after === null) return;
+    const row = document.createElement("p");
+    const format = (n) => n === null ? "No quote" : money(n);
+    const delta = before === null || after === null ? "" :
+      before === after ? " · unchanged" :
+      " · " + money(Math.abs(after - before)) + (after < before ? " less" : " more");
+    row.textContent = vendor + ": " + format(before) + " → " + format(after) + delta;
+    comparison.append(row);
+  });
+  comparison.hidden = comparison.childElementCount === 1;
+}
+
+const planKey = "orbitCostPlanV1";
+const planFields = [
+  "hours", "units", "idle",
+  ...vendors.flatMap((_, i) => ["price" + i, "fixed" + i]),
+];
+function readPlan() {
+  return {
+    version: 1,
+    values: Object.fromEntries(planFields.map((id) => [id, el(id).value])),
+  };
+}
+function validatePlan(plan) {
+  if (!plan || plan.version !== 1 || !plan.values || typeof plan.values !== "object")
+    throw Error("Unsupported plan format.");
+  for (const id of planFields) {
+    const value = plan.values[id];
+    if (typeof value !== "string" || value.length > 40 ||
+        (value === "" && !id.startsWith("price")))
+      throw Error("Missing or invalid plan values.");
+    const input = el(id).cloneNode();
+    input.value = value;
+    if (input.value !== value || !input.validity.valid ||
+        (value !== "" && !Number.isFinite(input.valueAsNumber)))
+      throw Error("Invalid plan values.");
+  }
+  if (Number(plan.values.idle) > Number(plan.values.hours) ||
+      Number(plan.values.units) > 1000000)
+    throw Error("Check billed hours, idle hours and instance count.");
+  return plan;
+}
+function applyPlan(plan) {
+  validatePlan(plan);
+  for (const id of planFields) el(id).value = plan.values[id];
+  calculate();
+  compareEstimate();
+}
+el("savePlan").onclick = () => {
+  try {
+    const plan = validatePlan(readPlan());
+    localStorage.setItem(planKey, JSON.stringify(plan));
+    baseline = plan.values;
+    compareEstimate();
+    put("planStatus", "Saved on this device. The plan will return after reload.");
+  } catch {
+    put("planStatus", "Could not save. Check the inputs and browser storage permissions.");
+  }
+};
+el("exportPlan").onclick = () => {
+  try {
+    const plan = validatePlan(readPlan());
+    const url = URL.createObjectURL(new Blob(
+      [JSON.stringify(plan, null, 2)], { type: "application/json" },
+    ));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "orbit-cost-plan.json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    put("planStatus", "Plan exported. Keep the file to restore on another device.");
+  } catch {
+    put("planStatus", "Check the inputs before exporting.");
+  }
+};
+el("importPlan").onchange = async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > 16384) throw Error("Plan file is too large.");
+    const plan = validatePlan(JSON.parse(await file.text()));
+    applyPlan(plan);
+    put("planStatus", "Plan imported. Choose Save on this device to keep it after reload.");
+  } catch {
+    put("planStatus", "Could not import this plan. Current values were kept.");
+  } finally {
+    event.target.value = "";
+  }
+};
+for (const id of planFields) {
+  el(id).addEventListener("input", compareEstimate);
+  el(id).addEventListener("input", () =>
+    put("planStatus", "Changes are not saved yet. Choose Save on this device."),
+  );
+}
+try {
+  const saved = localStorage.getItem(planKey);
+  if (saved) {
+    const restored = validatePlan(JSON.parse(saved));
+    baseline = restored.values;
+    applyPlan(restored);
+    put("planStatus", "Saved plan restored from this device.");
+  }
+} catch {
+  put("planStatus", "Saved plan could not be restored. Default values are shown.");
+}

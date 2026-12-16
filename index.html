@@ -240,6 +240,16 @@
             /></label>
           </div>
           <div id="quotes"></div>
+          <div class="row" aria-label="Cost plan actions">
+            <button id="savePlan" type="button">Save on this device</button>
+            <button id="exportPlan" type="button">Export plan</button>
+            <label>Import plan
+              <input id="importPlan" type="file" accept=".json,application/json" />
+            </label>
+          </div>
+          <p id="planStatus" role="status" aria-live="polite"></p>
+          <small>Saved plans stay in this browser. Export a JSON copy to transfer
+            between devices. Private browsing and clearing site data can remove saved plans.</small>
           <p id="estimate" role="status"></p>
           <p id="savings"></p>
           <small

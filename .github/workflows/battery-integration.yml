@@ -1,0 +1,32 @@
+name: Battery integration
+on:
+  push:
+    branches: ['feat/battery-*']
+  pull_request:
+    paths:
+      - 'battery*'
+      - 'orbit_battery.py'
+      - 'Dockerfile.battery*'
+      - 'test_*battery*'
+      - '.github/workflows/battery-integration.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --check battery_console.js
+      - run: docker build -f Dockerfile.battery -t orbit-battery-test .
+      - name: Verify container with extension disabled
+        run: |
+          docker run -d --name orbit-test -e ORBIT_PUBLIC=1 -p 127.0.0.1:8787:8787 orbit-battery-test
+          trap 'docker logs orbit-test; docker rm -f orbit-test' EXIT
+          curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 3 -fsS http://127.0.0.1:8787/health | grep -x ok
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/battery/)" = 404
+      - name: Verify enabled extension without external network
+        run: |
+          docker run -d --network none --name battery-test -e ORBIT_PUBLIC=1 -e ORBIT_BATTERY_ENABLED=1 orbit-battery-test
+          trap 'docker logs battery-test; docker rm -f battery-test' EXIT
+          docker exec battery-test python -c 'import urllib.request as u,time; time.sleep(5); base="http://127.0.0.1:8787"; assert u.urlopen(base+"/health").read()==b"ok"; assert b"Battery Monitoring" in u.urlopen(base+"/").read(); assert u.urlopen(base+"/battery/").status==200; assert u.urlopen(base+"/battery/battery-console.js").status==200; assert u.urlopen(base+"/battery/api/battery").status==200'

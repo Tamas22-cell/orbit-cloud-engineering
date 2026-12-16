@@ -1,0 +1,12 @@
+FROM python:3.12-slim
+WORKDIR /srv
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt "psycopg[binary]>=3.2,<4" && mkdir /data && chown 10001:10001 /data
+COPY compose.yaml posture.py insights.py telemetry.py assistant_local.py ./
+COPY infra/*.yaml ./infra/
+COPY app.py index.html console.css console.js recovery.py load_test.py ./
+COPY battery_monitor.py battery_history.py battery_postgres.py battery_incidents.py battery_console.py battery_console.html battery_console.js orbit_battery.py ./
+ENV CLOUD_DB=/data/probes.db BATTERY_MONITOR_DB=/data/battery-monitor.db PYTHONDONTWRITEBYTECODE=1
+USER 10001:10001
+EXPOSE 8787
+CMD ["uvicorn","orbit_battery:app","--host","0.0.0.0","--port","8787","--no-access-log"]
