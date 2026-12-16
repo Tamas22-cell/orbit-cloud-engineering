@@ -37,7 +37,11 @@ class BatteryMonitorTests(unittest.TestCase):
         metadata = dict(serial_number="demo", manufacturer="demo", chemistry="LFP", capacity_wh=100, manufactured_at=1)
         opener.open.side_effect = [Response(json.dumps({"metadata_uri": "ipfs://" + cid}).encode()), Response(json.dumps(metadata).encode())]
         self.assertEqual(probe("ipfs", opener)["state"], "healthy")
-        self.assertEqual(opener.open.call_args.args[0], BASE + "/ipfs/metadata/" + cid)
+        opener.open.assert_called_with(BASE + "/ipfs/metadata/" + cid, timeout=35)
+        opener.open.side_effect = [Response(json.dumps({"metadata_uri": "ipfs://" + cid}).encode()), TimeoutError("gateway timeout")]
+        result = probe("ipfs", opener)
+        self.assertEqual(result["state"], "unreachable")
+        self.assertIsNone(result["http_status"])
         opener.open.side_effect = [Response(b'{"metadata_uri":"https://example.com"}')]
         self.assertEqual(probe("ipfs", opener)["state"], "invalid_response")
 
