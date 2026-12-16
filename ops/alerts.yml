@@ -7,3 +7,27 @@ groups:
         labels: {severity: critical}
         annotations:
           summary: Orbit probe or metrics unavailable for one minute
+      - alert: OrbitHighLatency
+        expr: cloud_latency_ms > 250 and cloud_fresh == 1
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Orbit health probe latency exceeds 250 ms
+      - alert: OrbitHighCPU
+        expr: cloud_cpu_percent > 85 and cloud_fresh == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Orbit process CPU exceeds 85 percent
+      - alert: OrbitHighMemory
+        expr: cloud_rss_mib > 400 and cloud_fresh == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Orbit process RSS exceeds 400 MiB
+      - alert: OrbitProbeSuccessLow
+        expr: cloud_success_percent < 99.5 and cloud_samples >= 200
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: Orbit recorded probe success below SLO
