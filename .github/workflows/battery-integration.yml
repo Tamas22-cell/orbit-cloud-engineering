@@ -1,5 +1,7 @@
 name: Battery integration
 on:
+  push:
+    branches: ['feat/battery-charts']
   pull_request:
     paths:
       - 'battery*'
