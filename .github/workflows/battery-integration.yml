@@ -1,7 +1,7 @@
 name: Battery integration
 on:
   push:
-    branches: ['feat/battery-charts']
+    branches: ['feat/battery-*']
   pull_request:
     paths:
       - 'battery*'
@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - run: node --check battery_console.js
       - run: docker build -f Dockerfile.battery -t orbit-battery-test .
       - name: Verify container with extension disabled
         run: |
