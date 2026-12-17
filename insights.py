@@ -148,3 +148,28 @@ def sustained_alerts(rows, now):
                        "duration_seconds": round(elapsed, 1),
                        "state": "firing" if elapsed >= duration else "pending"})
     return result
+
+
+def incident_agent(rows, now, alerts=None):
+    """Read-only evidence-based triage. Hypotheses are not verified root causes."""
+    alerts = sustained_alerts(rows, now) if alerts is None else alerts
+    runbooks = {
+        "stale_telemetry": ("Telemetry unavailable", "Check collector and deployment logs", "Confirm fresh samples resume"),
+        "probe_failure": ("Service health failure", "Inspect health response and application logs", "Confirm successful health probes"),
+        "high_latency": ("Sustained probe latency", "Inspect traces and resource saturation", "Confirm latency returns below threshold"),
+        "high_cpu": ("CPU saturation", "Inspect active workloads and concurrency", "Confirm CPU returns below threshold"),
+        "high_memory": ("Memory pressure", "Inspect RSS trend and memory limits", "Confirm RSS stabilizes below threshold"),
+    }
+    findings = []
+    for alert in alerts:
+        title, action, verify = runbooks[alert["id"]]
+        findings.append({"id": alert["id"], "hypothesis": title,
+                         "severity": alert["severity"], "state": alert["state"],
+                         "evidence": {"since": alert["since"],
+                                      "duration_seconds": alert.get("duration_seconds")},
+                         "next_action": action, "verification": verify})
+    findings.sort(key=lambda f: (f["state"] != "firing", f["severity"] != "critical", f["id"]))
+    return {"mode": "rule_based_read_only", "findings": findings,
+            "status": "incident" if any(f["state"] == "firing" for f in findings)
+                      else "watch" if findings else "normal",
+            "automatic_actions": False}
