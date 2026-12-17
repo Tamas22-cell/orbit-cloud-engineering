@@ -165,6 +165,26 @@ function reliability(d) {
     }
   }
 
+  let agent = el("incidentAgent");
+  if (!agent) {
+    agent = document.createElement("section");
+    agent.id = "incidentAgent";
+    sustained.after(agent);
+  }
+  const agentTitle = document.createElement("strong");
+  agentTitle.textContent = "Incident Agent · read-only rule-based triage";
+  agent.replaceChildren(agentTitle);
+  const assessment = d.incident_agent;
+  const summary = document.createElement("p");
+  summary.textContent = assessment ? "Status: " + assessment.status.toUpperCase() + " · No automatic actions" : "Assessment unavailable.";
+  agent.append(summary);
+  for (const finding of assessment?.findings || []) {
+    const row = document.createElement("p");
+    row.className = finding.state === "firing" ? "bad" : "";
+    row.textContent = finding.hypothesis + " (unverified) · " + finding.state +
+      " · Next: " + finding.next_action + " · Verify: " + finding.verification;
+    agent.append(row);
+  }
   el("explain").hidden = !(d.ai && x?.alerts.length);
   put(
     "trace",
