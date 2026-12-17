@@ -567,6 +567,26 @@ function render(d) {
     }
   }
   reliability(d || { history: [] });
+  let review = el("utilizationReview");
+  if (!review) {
+    review = document.createElement("section");
+    review.id = "utilizationReview";
+    el("finops").prepend(review);
+  }
+  const title = document.createElement("strong");
+  title.textContent = "Observed resource utilization · 24h";
+  review.replaceChildren(title);
+  const u = d?.utilization_review;
+  const line = document.createElement("p");
+  line.textContent = !u ? "Telemetry unavailable." : u.status === "insufficient_data"
+    ? "Collecting representative samples · " + u.samples + " samples · " + u.coverage + "% coverage."
+    : "Process CPU p95: " + u.cpu_p95 + "% · RSS p95: " + u.rss_p95_mib + " MiB · Peak RSS: " + u.rss_peak_mib + " MiB · Coverage: " + u.coverage + "%.";
+  review.append(line);
+  if (u?.guidance) {
+    const advice = document.createElement("p");
+    advice.textContent = u.guidance + " No automatic resizing or billing changes.";
+    review.append(advice);
+  }
   graph();
 }
 let busy = false;
