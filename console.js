@@ -139,6 +139,31 @@ function reliability(d) {
   const note = document.createElement("small");
   note.textContent = "Instantaneous dashboard checks; Prometheus sustained alerts are separate.";
   monitor.append(note);
+  let sustained = el("sustainedAlerts");
+  if (!sustained) {
+    sustained = document.createElement("section");
+    sustained.id = "sustainedAlerts";
+    sustained.setAttribute("aria-live", "polite");
+    monitor.after(sustained);
+  }
+  const alertHeading = document.createElement("strong");
+  alertHeading.textContent = "Sustained alert engine";
+  sustained.replaceChildren(alertHeading);
+  const alerts = d.sustained_alerts;
+  if (!Array.isArray(alerts) || !alerts.length) {
+    const row = document.createElement("p");
+    row.textContent = Array.isArray(alerts) ? "No pending or firing sustained alerts." : "Alert state unavailable.";
+    row.className = Array.isArray(alerts) ? "ok" : "";
+    sustained.append(row);
+  } else {
+    for (const alert of alerts) {
+      const row = document.createElement("p");
+      row.className = alert.state === "firing" ? "bad" : "";
+      row.textContent = alert.id.replaceAll("_", " ") + " · " + alert.severity + " · " + alert.state.toUpperCase() +
+        (Number.isFinite(alert.duration_seconds) ? " · " + alert.duration_seconds + "s" : "");
+      sustained.append(row);
+    }
+  }
 
   el("explain").hidden = !(d.ai && x?.alerts.length);
   put(
