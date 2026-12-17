@@ -1,0 +1,37 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./ops/prometheus.cloud.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics:/prometheus
+    secrets:
+      - orbit_metrics_token
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:12.1.1
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./ops/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/boards:/boards:ro
+      - charts:/var/lib/grafana
+    secrets:
+      - grafana_password
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+secrets:
+  orbit_metrics_token:
+    environment: ORBIT_METRICS_TOKEN
+  grafana_password:
+    environment: GRAFANA_PASSWORD
+volumes:
+  metrics: {}
+  charts: {}
