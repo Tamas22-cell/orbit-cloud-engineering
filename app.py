@@ -3,6 +3,7 @@
 import asyncio
 import math
 import logging
+import hmac
 import os
 import sqlite3
 import threading
@@ -170,7 +171,12 @@ cache = {}
 
 @app.middleware("http")
 async def instrument(request: Request, call_next):
-    if PUBLIC and (
+    if PUBLIC and request.url.path == "/metrics":
+        token = os.getenv("ORBIT_METRICS_TOKEN", "")
+        supplied = request.headers.get("Authorization", "")
+        if request.method not in {"GET", "HEAD"} or not token or not hmac.compare_digest(supplied.encode(), ("Bearer " + token).encode()):
+            return PlainTextResponse("Not found", status_code=404)
+    if PUBLIC and request.url.path != "/metrics" and (
         request.method not in {"GET", "HEAD"}
         or request.url.path
         not in {
