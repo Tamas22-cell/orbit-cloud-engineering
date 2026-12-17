@@ -1,0 +1,45 @@
+name: Orbit cloud monitoring client
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  monitoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate standalone configuration and monitoring data flow
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ORBIT_METRICS_TOKEN="$(openssl rand -hex 32)"
+          export GRAFANA_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$ORBIT_METRICS_TOKEN"
+          echo "::add-mask::$GRAFANA_PASSWORD"
+          export COMPOSE_PROJECT_NAME=orbit-cloud-ci
+          trap 'docker compose -f compose.cloud-monitoring.yaml down -v' EXIT
+          docker compose -f compose.cloud-monitoring.yaml config --quiet
+          # Never access the production endpoint from CI. Validate its config first.
+          docker compose -f compose.cloud-monitoring.yaml run --rm --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
+          # Use a disposable authenticated Orbit instance on the same Docker network.
+          sed -i 's|scheme: https|scheme: http|; s|orbit-cloud-engineering.onrender.com|orbit-fixture:8787|' ops/prometheus.cloud.yml
+          cat > compose.cloud-ci.override.yaml <<'YAML'
+          services:
+            orbit-fixture:
+              build: .
+              environment:
+                ORBIT_PUBLIC: "1"
+                ORBIT_METRICS_TOKEN: ${ORBIT_METRICS_TOKEN}
+          YAML
+          docker compose -f compose.cloud-monitoring.yaml -f compose.cloud-ci.override.yaml up --build -d
+          trap 'docker compose -f compose.cloud-monitoring.yaml -f compose.cloud-ci.override.yaml down -v' EXIT
+          curl -fsS --retry 20 --retry-all-errors --max-time 5 --retry-delay 3 -u "admin:$GRAFANA_PASSWORD" http://127.0.0.1:3000/api/health
+          for i in {1..30}; do
+            if curl -fsSG --data-urlencode 'query=up{job="orbit"}' http://127.0.0.1:9090/api/v1/query | jq -e '.data.result[0].value[1]=="1"' &&
+               curl -fsSG --data-urlencode 'query=cloud_samples' http://127.0.0.1:9090/api/v1/query | jq -e '(.data.result[0].value[1] | tonumber) > 0' &&
+               curl -fsS -u "admin:$GRAFANA_PASSWORD" http://127.0.0.1:3000/api/dashboards/uid/orbit-overview >/dev/null; then
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
