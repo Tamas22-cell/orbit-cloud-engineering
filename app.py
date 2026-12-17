@@ -20,7 +20,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 
 from assistant_local import explain
-from insights import diagnose, operations, simulate, sustained_alerts, incident_agent
+from insights import diagnose, operations, simulate, sustained_alerts, incident_agent, utilization_review
 from posture import audit
 from telemetry import configure
 
@@ -105,6 +105,7 @@ def report():
         "operations": operations(rows, now),
         "sustained_alerts": alerts,
         "incident_agent": incident_agent(rows, now, alerts),
+        "utilization_review": utilization_review(rows, now),
         "insight": diagnose(
             rows, not rows or time.time() - rows[-1]["ts"] > INTERVAL * 3
         ),

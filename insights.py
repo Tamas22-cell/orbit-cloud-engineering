@@ -173,3 +173,23 @@ def incident_agent(rows, now, alerts=None):
             "status": "incident" if any(f["state"] == "firing" for f in findings)
                       else "watch" if findings else "normal",
             "automatic_actions": False}
+
+
+def utilization_review(rows, now):
+    """Descriptive process metrics; not a billing or container sizing recommendation."""
+    recent = [r for r in rows if 0 <= now-r["ts"] <= 86400 and r["code"] == 200]
+    coverage = min(1, len(recent)/5760)
+    if len(recent) < 240 or not rows or now-rows[-1]["ts"] > 45:
+        return {"status": "insufficient_data", "samples": len(recent), "coverage": round(coverage*100, 2)}
+    def percentile(field):
+        values = sorted(r[field] for r in recent)
+        return round(values[(95*len(values)+99)//100-1], 2)
+    cpu = percentile("cpu")
+    ram = percentile("ram")
+    peak_ram = round(max(r["ram"] for r in recent), 2)
+    guidance = "Review resource pressure and platform metrics." if cpu > 85 or ram > 400 else (
+        "Review capacity only after a representative workload and container-level metrics." if coverage >= 0.9 else
+        "Collect a full representative day before reviewing capacity.")
+    return {"status": "observed", "samples": len(recent), "coverage": round(coverage*100, 2),
+            "cpu_p95": cpu, "rss_p95_mib": ram, "rss_peak_mib": peak_ram,
+            "guidance": guidance, "automatic_resize": False}
