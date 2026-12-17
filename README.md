@@ -4,7 +4,7 @@
 
 [Open the live Orbit dashboard](https://orbit-cloud-engineering.onrender.com/) · [CI checks](https://github.com/Tamas22-cell/orbit-cloud-engineering/actions)
 
-The free demo can take a moment to wake up. It measures its own API and keeps temporary probe history.
+The hosted demonstration measures its own API and retains a rolling 24-hour history on the configured persistent Render disk. The local and Kubernetes examples have separate storage behavior. The deployed branch is `feat/battery-monitoring-isolated`.
 
 Independent local observability lab. No existing application, cloud account, service credentials or external monitoring target is required. Orbit only probes its own loopback health endpoint. Use a private development machine. Keep the default local mode private. For a hosted demonstration use the restricted public mode described below.
 
@@ -78,7 +78,7 @@ Check the probe log. Samples older than 24 hours expire normally. Stop and use R
 
 Run python -m unittest -v in the project directory. With Orbit running locally, python load_test.py issues 40 loopback checks with four workers and reports p95. Run only when Orbit owns port 8787. For manifest validation install pyyaml and kubernetes-validate==1.37.0 then run python check_infra.py.
 
-The included GitHub Actions workflow runs in a new repository after upload. It checks Python, manifests, Terraform, Docker Compose, Prometheus and Grafana. Version tags beginning with v package the built image as a workflow artifact. There is no automatic cloud deployment.
+The included GitHub Actions workflow runs in a new repository after upload. It checks Python, manifests, Terraform, Docker Compose, Prometheus and Grafana. Version tags beginning with v package the built image as a workflow artifact. The hosted Render service automatically deploys the configured deployment branch after merges. CI success and deployment status are separate checks.
 
 ## Optional Kubernetes lab
 
@@ -129,4 +129,17 @@ Orbit exports route-level spans with response status. No request bodies or query
 
 ## Public cloud demo
 
-Deploy the root Dockerfile as a single instance with ORBIT_PUBLIC=1, PORT=8787 and the health check path /health. Render also enables public mode automatically. The image listens on port 8787. The public demo displays only this instance's synthetic health probes, process CPU/RSS and the bundled configuration checks. It has no connection to other services or customer data. Interactive API docs, raw Prometheus metrics, write operations and Ollama are disabled. The status response is cached for up to three seconds. SQLite history is ephemeral and gaps do not count as successful probes. Check the deployment with python check_public.py followed by the HTTPS URL.
+Deploy the root Dockerfile as a single instance with ORBIT_PUBLIC=1, PORT=8787 and the health check path /health. Render also enables public mode automatically. The image listens on port 8787. The public demo displays only this instance's synthetic health probes, process CPU/RSS and the bundled configuration checks. It has no connection to other services or customer data. Interactive API docs, write operations and Ollama are disabled. Prometheus metrics require an explicitly configured bearer token in public mode. The status response is cached for up to three seconds. SQLite persistence depends on the configured volume. The hosted instance uses a persistent disk; Kubernetes example pods use ephemeral storage. Gaps do not count as successful probes. Check the deployment with python check_public.py followed by the HTTPS URL.
+
+
+## Hosted operations capabilities
+
+- Sustained alerts distinguish pending and firing conditions, with recovery after the condition clears.
+- The Incident Agent is deterministic, read-only triage with evidence, hypotheses and suggested verification; it is not an LLM or an autonomous remediation agent.
+- Collector self-healing restarts a failed collection coroutine with exponential backoff capped at 60 seconds. It never restarts the server or changes storage.
+- FinOps reports successful-sample process CPU and RSS percentiles, peak RSS and nominal coverage. These are not container-wide metrics or provider billing data.
+- The multi-cloud planner describes EKS, AKS and GKE deployment considerations; no live provider integration or provisioning is performed.
+- GitHub CI runs a disposable kind cluster, validates Terraform, tests workload readiness and pod replacement. Actual HPA scaling under load and Terraform apply are not validated by that workflow.
+- Telemetry outages return sanitized HTTP 503 responses with Retry-After on status and metrics routes. Liveness remains independent of database readiness.
+
+See [operations architecture](./ARCHITECTURE.md) for deployment boundaries and remaining verification.
