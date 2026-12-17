@@ -135,6 +135,26 @@ async def collect():
         await asyncio.sleep(INTERVAL)
 
 
+async def supervise_collector(collector=collect, sleep=asyncio.sleep):
+    """Restart a failed collector with bounded backoff; cancellation stops recovery."""
+    delay = 1
+    while True:
+        started = time.monotonic()
+        try:
+            await collector()
+            raise RuntimeError("Collector returned unexpectedly")
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            if time.monotonic() - started >= 300:
+                delay = 1
+            logging.getLogger(__name__).error(
+                "Orbit collector stopped (%s); retrying in %ss", type(exc).__name__, delay
+            )
+            await sleep(delay)
+            delay = min(delay * 2, 60)
+
+
 @asynccontextmanager
 async def lifespan(app):
     try:
@@ -149,7 +169,7 @@ async def lifespan(app):
         os.environ.pop("ORBIT_TELEMETRY_DATABASE_URL", None)
         initialize()
     app.state.provider = configure()
-    task = asyncio.create_task(collect())
+    task = asyncio.create_task(supervise_collector())
     app.state.collector = task
     try:
         yield
