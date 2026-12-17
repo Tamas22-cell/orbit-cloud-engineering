@@ -20,7 +20,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 
 from assistant_local import explain
-from insights import diagnose, operations, simulate, sustained_alerts
+from insights import diagnose, operations, simulate, sustained_alerts, incident_agent
 from posture import audit
 from telemetry import configure
 
@@ -97,12 +97,14 @@ def report():
         ]
     now = time.time()
     latencies = sorted(r["ms"] for r in rows if r["code"] == 200)
+    alerts = sustained_alerts(rows, now)
     return {
         "count": len(rows),
         "storage": "postgresql" if os.getenv("ORBIT_TELEMETRY_DATABASE_URL") else "sqlite",
         "asof": now,
         "operations": operations(rows, now),
-        "sustained_alerts": sustained_alerts(rows, now),
+        "sustained_alerts": alerts,
+        "incident_agent": incident_agent(rows, now, alerts),
         "insight": diagnose(
             rows, not rows or time.time() - rows[-1]["ts"] > INTERVAL * 3
         ),
