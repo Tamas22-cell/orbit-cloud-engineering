@@ -1,0 +1,44 @@
+name: Orbit Kubernetes runtime
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - name: Install kind
+        run: |
+          set -euo pipefail
+          curl -fsSLo /tmp/kind https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+          chmod +x /tmp/kind
+          sudo mv /tmp/kind /usr/local/bin/kind
+      - name: Verify Terraform and run isolated Kubernetes workload
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'kind delete cluster --name orbit-ci' EXIT
+          kind create cluster --name orbit-ci --image kindest/node:v1.32.2 --wait 120s
+          docker build -t orbit-runtime:ci .
+          kind load docker-image orbit-runtime:ci --name orbit-ci
+          terraform -chdir=infra init -backend=false
+          terraform -chdir=infra validate
+          # Local kind image is intentionally not a registry digest.
+          # The production Terraform digest validation stays unchanged.
+          kubectl --context kind-orbit-ci create namespace orbit-lab
+          sed 's|${jsonencode(image)}|orbit-runtime:ci|' infra/deployment.yaml | kubectl --context kind-orbit-ci apply -f -
+          kubectl --context kind-orbit-ci apply -f infra/service.yaml -f infra/hpa.yaml
+          kubectl --context kind-orbit-ci -n orbit-lab rollout status deployment/orbit --timeout=180s
+          kubectl --context kind-orbit-ci -n orbit-lab port-forward svc/orbit 18787:80 >/tmp/orbit-forward.log 2>&1 &
+          forward=$!
+          trap 'kill "$forward" 2>/dev/null || true; kind delete cluster --name orbit-ci' EXIT
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:18787/ready
+          curl -fsS http://127.0.0.1:18787/api/status | jq -e '.count > 0 and .storage == "sqlite"'
+          kubectl --context kind-orbit-ci -n orbit-lab get hpa orbit -o json | jq -e '.spec.maxReplicas == 4'
+          kubectl --context kind-orbit-ci -n orbit-lab delete pod -l app=orbit
+          kubectl --context kind-orbit-ci -n orbit-lab rollout status deployment/orbit --timeout=180s
+          kubectl --context kind-orbit-ci -n orbit-lab wait --for=condition=Ready pod -l app=orbit --timeout=180s
