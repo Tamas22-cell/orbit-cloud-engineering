@@ -302,7 +302,13 @@ def health():
 
 @app.get("/ready")
 def ready():
-    ok = not app.state.collector.done() and not status()["stale"]
+    collector = getattr(app.state, "collector", None)
+    try:
+        # Read current storage state rather than a cached public response.
+        ok = collector is not None and not collector.done() and not report()["stale"]
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Readiness check unavailable (%s)", type(exc).__name__)
+        ok = False
     return PlainTextResponse(
         "ready" if ok else "waiting", status_code=200 if ok else 503
     )
@@ -310,18 +316,26 @@ def ready():
 
 @app.get("/api/status")
 def status():
-    if not PUBLIC:
-        return report()
-    with status_lock:
-        now = time.monotonic()
-        if now >= cache.get("until", 0):
-            cache.update(until=now + 3, data=report())
-        return cache["data"]
+    try:
+        if not PUBLIC:
+            return report()
+        with status_lock:
+            now = time.monotonic()
+            if now >= cache.get("until", 0):
+                cache.update(until=now + 3, data=report())
+            return cache["data"]
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Telemetry status unavailable (%s)", type(exc).__name__)
+        raise HTTPException(503, "Telemetry temporarily unavailable", headers={"Retry-After": "15"}) from None
 
 
 @app.get("/metrics")
 def metrics():
-    data = report()
+    try:
+        data = report()
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Metrics unavailable (%s)", type(exc).__name__)
+        raise HTTPException(503, "Telemetry temporarily unavailable", headers={"Retry-After": "15"}) from None
     values = {
         "failed_probes": data["insight"]["failed"],
         "fresh": int(not data["stale"]),
