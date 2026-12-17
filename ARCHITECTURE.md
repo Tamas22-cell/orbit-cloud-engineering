@@ -10,7 +10,7 @@ flowchart TD
   Collector -->|Write observation| DB[(SQLite)]
   API -->|Read rolling window| DB
   API -. Local mode only .-> Ollama
-  Prometheus -. Local scrape .-> API
+  Prometheus -. Local or authenticated HTTPS scrape .-> API
   Grafana -. Local queries .-> Prometheus
 ```
 
@@ -38,8 +38,28 @@ Intervals are 15 seconds, one minute or 24 minutes. The timeline groups observat
 3. For a failing check, filter the probe log by HTTP code or error, then export CSV. Review process metrics for the same interval. Never treat a simulated result as a live incident.
 4. The delivery card queries the public GitHub API from the browser on load and every five minutes while visible. API throttling or network failure leaves a link to Actions. CI status and the deployed revision are independent.
 5. The public demo exposes read-only health and console routes. The optional local stack enables Prometheus and Grafana. No Kubernetes cluster or cloud billing account is consulted.
-6. Revert a faulty release using a reviewed Git revert on the main branch. Verify the resulting deployment and check the new revision in Render. For native SQLite restore, follow the README recovery drill.
+6. Revert a faulty release using a reviewed Git revert on the configured Render deployment branch. Verify the resulting deployment and check the new revision in Render. For native SQLite restore, follow the README recovery drill.
 
 ## Verification
 
 Run the unit suite first. For the browser suite install Playwright and its Chromium shell, launch a separate Orbit process with ORBIT_PUBLIC=1, and run python check_browser.py. The browser test supplies a controlled GitHub response so network outages do not break CI. It checks desktop and mobile layouts, navigation, input validation, theme persistence, incident simulation, chart inspection and CSV/PDF export. The live dashboard never uses these fixture values.
+
+
+## Hosted deployment and verification boundaries
+
+Render deploys `feat/battery-monitoring-isolated` with Dockerfile.battery, mounting the existing Orbit app. The hosted SQLite file resides on the persistent disk; local and Kubernetes configurations are independent. Retention is 24 hours, not an archival backup. Do not expose bearer credentials in logs or source control.
+
+| Capability | Verification |
+| --- | --- |
+| Sustained alerts and incident triage | Unit tests and console checks |
+| FinOps utilization | Unit tests; process-level telemetry, no billing API |
+| Kubernetes | Disposable kind runtime, readiness and pod replacement |
+| Terraform | Configuration validation, no live apply |
+| Collector recovery | Fault-injection unit tests for retry and cancellation |
+| Production hardening | Unit tests for sanitized outage responses |
+| Multi-cloud | Planning guidance only |
+| External monitoring | Authenticated scrape configuration; continuous live scrape and external notifications still require setup |
+
+The optional `compose.cloud-monitoring.yaml` stack can run on a trusted machine with Docker. Provide ORBIT_METRICS_TOKEN and GRAFANA_PASSWORD securely in the environment. Start with `docker compose -f compose.cloud-monitoring.yaml up -d`; keep the machine running for continuous external collection. Access Prometheus and Grafana through localhost. No new cloud service is provisioned.
+
+Before claiming production readiness, verify live endpoint behavior, external alert delivery, backup restoration on a separate target, workload capacity, and operational ownership. A successful CI run is not proof of those items.
