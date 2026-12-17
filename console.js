@@ -842,3 +842,16 @@ try {
 } catch {
   put("planStatus", "Saved plan could not be restored. Default values are shown.");
 }
+
+
+// Planning guidance only; never provisions resources or requests credentials.
+const cloudPlans = {
+  aws: "EKS · ECR image registry · EBS CSI for zonal persistent storage · EKS Pod Identity · CloudWatch or managed Prometheus.",
+  azure: "AKS · Azure Container Registry · Azure Disk CSI · Microsoft Entra Workload ID · Azure Monitor or managed Prometheus.",
+  gcp: "GKE · Artifact Registry · Persistent Disk CSI · Workload Identity Federation · Cloud Monitoring or managed Prometheus."
+};
+function renderCloudPlan() {
+  put("cloudPlan", cloudPlans[el("cloudTarget").value] || "Select a provider.");
+}
+el("cloudTarget").addEventListener("change", renderCloudPlan);
+renderCloudPlan();

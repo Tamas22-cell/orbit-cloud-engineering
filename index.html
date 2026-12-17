@@ -172,6 +172,19 @@
       </div>
       <div id="infrastructure" class="view" hidden>
         <section>
+          <h2>Multi-cloud deployment planner</h2>
+          <p>Planning only. No provider credentials, live connections or provisioning.</p>
+          <label>Target platform
+            <select id="cloudTarget">
+              <option value="aws">AWS EKS</option>
+              <option value="azure">Azure AKS</option>
+              <option value="gcp">Google GKE</option>
+            </select>
+          </label>
+          <p id="cloudPlan" aria-live="polite"></p>
+          <small>Orbit Kubernetes manifests are portable; provider identity, storage, ingress and monitoring require separate configuration. Current SQLite history is not shared across replicas.</small>
+        </section>
+        <section>
           <h2>System map</h2>
           <p>
             Select a component to inspect its role. Dashed paths show optional
