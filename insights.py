@@ -121,3 +121,30 @@ def aggregate(rows, now, seconds):
             }
         )
     return result
+
+
+def sustained_alerts(rows, now):
+    """Evaluate contiguous observations; gaps never count as sustained faults."""
+    rules = [
+        ("probe_failure", "critical", 60, lambda r: r["code"] != 200),
+        ("high_latency", "warning", 120, lambda r: r["code"] == 200 and r["ms"] > 250),
+        ("high_cpu", "warning", 300, lambda r: r["cpu"] > 85),
+        ("high_memory", "warning", 300, lambda r: r["ram"] > 400),
+    ]
+    if not rows or now - rows[-1]["ts"] > 45:
+        return [{"id": "stale_telemetry", "severity": "critical", "state": "firing",
+                 "since": rows[-1]["ts"] + 45 if rows else None}]
+    result = []
+    for key, severity, duration, matches in rules:
+        if not matches(rows[-1]):
+            continue
+        start = previous = rows[-1]["ts"]
+        for row in reversed(rows[:-1]):
+            if previous - row["ts"] > 45 or not matches(row):
+                break
+            start = previous = row["ts"]
+        elapsed = rows[-1]["ts"] - start
+        result.append({"id": key, "severity": severity, "since": start,
+                       "duration_seconds": round(elapsed, 1),
+                       "state": "firing" if elapsed >= duration else "pending"})
+    return result
