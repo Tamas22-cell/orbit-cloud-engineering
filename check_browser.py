@@ -85,6 +85,7 @@ with sync_playwright() as pw:
     assert "3000" in page.inner_text("#info")
     assert page.locator("#checks .ok").count() == 7
     page.click('a[href="#reliability"]')
+    page.wait_for_selector("#sustainedAlerts:has-text(\"No pending or firing sustained alerts.\")")
     page.click("text=TIMEOUT")
     page.wait_for_selector('#result:has-text("budget exceeded")')
     page.fill("#query", "error")
