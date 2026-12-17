@@ -2,7 +2,7 @@
 
 import os
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROME_PATH"))
@@ -64,12 +64,13 @@ with sync_playwright() as pw:
     page.set_input_files("#importPlan", {
         "name": "plan.json", "mimeType": "application/json", "buffer": plan_bytes,
     })
-    assert page.input_value("#price0") == "0.1"
+    expect(page.locator("#planStatus")).to_contain_text("Plan imported")
+    expect(page.locator("#price0")).to_have_value("0.1")
     page.set_input_files("#importPlan", {
         "name": "broken.json", "mimeType": "application/json",
         "buffer": b'{"version":1,"values":{"hours":"bad"}}',
     })
-    assert "Could not import" in page.inner_text("#planStatus")
+    expect(page.locator("#planStatus")).to_contain_text("Could not import")
     assert page.input_value("#price0") == "0.1"
     page.fill("#idle", "740")
     assert not page.inner_text("#planComparison")
