@@ -7,8 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt pyyaml kubernetes-validate==1.37.0
@@ -24,7 +24,7 @@ jobs:
           python check_public.py
           python check_browser.py
       - run: pip install -r requirements-tracing.txt && python check_tracing.py
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.10.5
       - working-directory: infra
@@ -51,7 +51,7 @@ jobs:
       - name: Package verified image on version tags
         if: startsWith(github.ref, 'refs/tags/v')
         run: docker save orbit-local:ci | gzip > orbit.tar.gz
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: orbit-image
